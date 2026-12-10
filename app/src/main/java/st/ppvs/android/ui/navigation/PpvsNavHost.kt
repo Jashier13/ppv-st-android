@@ -18,12 +18,15 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.navigation.NavType
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import androidx.navigation.navArgument
 import st.ppvs.android.ui.home.HomeScreen
+import st.ppvs.android.ui.player.StreamPlayerScreen
 import st.ppvs.android.ui.settings.SettingsScreen
 import st.ppvs.android.ui.streams.StreamsScreen
 import st.ppvs.android.ui.vod.VodScreen
@@ -117,7 +120,16 @@ fun PpvsNavHost() {
             }
             composable(Routes.VOD) { VodScreen() }
             composable(Routes.SETTINGS) { SettingsScreen() }
-            composable(Routes.PLAYER) { Placeholder("Player") }
+            composable(
+                route = Routes.PLAYER,
+                arguments = listOf(navArgument("streamId") { type = NavType.StringType }),
+            ) { entry ->
+                val streamId = entry.arguments?.getString("streamId")?.toLongOrNull() ?: 0L
+                StreamPlayerScreen(
+                    streamId = streamId,
+                    onBack = { navController.popBackStack() },
+                )
+            }
             composable(Routes.MULTIVIEW) { Placeholder("Multiview") }
             composable(Routes.REQUEST) { Placeholder("Request") }
         }

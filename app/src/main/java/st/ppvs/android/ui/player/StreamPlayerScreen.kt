@@ -1,0 +1,536 @@
+package st.ppvs.android.ui.player
+
+import android.content.res.Configuration
+import android.view.ViewGroup
+import android.webkit.WebView
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.SwapHoriz
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.SheetState
+import androidx.compose.material3.Text
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import coil3.compose.AsyncImage
+import kotlinx.coroutines.delay
+import st.ppvs.android.domain.Countdown
+import st.ppvs.android.domain.Substream
+import st.ppvs.android.player.EmbedSslPolicy
+import st.ppvs.android.player.PlayerSource
+import st.ppvs.android.player.PlayerSourceResolver
+import st.ppvs.android.player.WebViewPlayer
+import st.ppvs.android.ui.components.formatViewers
+
+/**
+ * Stream player screen (Phase 3): fullscreen WebView playing the API-provided
+ * iframe embed, with the stream info card (poster, source tag, viewer count,
+ * countdown) and the site's "Change Stream" switcher over `substreams`.
+ *
+ * Player state requirements: keep-screen-on while open, back navigation walks
+ * the WebView's history first then pops, and orientation is handled without
+ * recreation (the activity declares `configChanges`): landscape gives the
+ * player the whole screen with the info collapsed to an overlay bar.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun StreamPlayerScreen(
+    streamId: Long,
+    onBack: () -> Unit,
+    modifier: Modifier = Modifier,
+    viewModel: PlayerViewModel = hiltViewModel(),
+) {
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    val view = LocalView.current
+    val configuration = LocalConfiguration.current
+    val isLandscape = configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
+
+    // Ticking clock for the countdown chip.
+    var now by remember { mutableStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            now = System.currentTimeMillis()
+            delay(1_000)
+        }
+    }
+
+    val player = remember { WebViewPlayer(context) }
+    var loadFailure by remember { mutableStateOf<String?>(null) }
+    var showSwitcher by remember { mutableStateOf(false) }
+    val sheetState = rememberModalBottomSheetState()
+
+    // Keep the screen on while the player is open.
+    DisposableEffect(Unit) {
+        view.keepScreenOn = true
+        player.setKeepScreenOn(true)
+        onDispose {
+            view.keepScreenOn = false
+            player.setKeepScreenOn(false)
+            player.release()
+        }
+    }
+
+    // Load (or reload on quality switch) whenever the resolved source changes;
+    // refresh the SSL policy with the API-provided host before loading.
+    LaunchedEffect(state.source) {
+        val source = state.source ?: return@LaunchedEffect
+        player.sslPolicy = EmbedSslPolicy(knownHosts = setOfNotNull(hostOf(source.url)))
+        player.onSourceFailed = { loadFailure = it }
+        loadFailure = null
+        player.load(source)
+    }
+
+    // Back: WebView history first, then pop the screen.
+    BackHandler {
+        if (player.webView.canGoBack()) player.webView.goBack() else onBack()
+    }
+
+    Box(
+        modifier
+            .fillMaxSize()
+            .background(Color.Black),
+    ) {
+        when {
+            state.source == null && state.loading -> Box(
+                Modifier.fillMaxSize(),
+                contentAlignment = Alignment.Center,
+            ) { LinearProgressIndicator(Modifier.width(120.dp)) }
+
+            state.source == null -> PlayerError(
+                message = state.error,
+                name = state.displayName,
+                onRetry = viewModel::retry,
+                onBack = onBack,
+            )
+
+            else -> PlayerArea(
+                player = player,
+                isLandscape = isLandscape,
+                state = state,
+                onBack = onBack,
+                onChangeStream = { showSwitcher = true },
+                now = now,
+            )
+        }
+
+        // Soft-fail overlay: SSL rejected or page error — offer a retry.
+        if (state.source != null && loadFailure != null) {
+            Box(
+                Modifier
+                    .align(Alignment.Center)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(Color.Black.copy(alpha = 0.8f))
+                    .padding(16.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(
+                        loadFailure ?: "Playback failed",
+                        color = Color.White,
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        "Retry",
+                        color = MaterialTheme.colorScheme.primary,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(8.dp))
+                            .clickable {
+                                loadFailure = null
+                                state.source?.let { player.load(it) }
+                            }
+                            .padding(horizontal = 12.dp, vertical = 6.dp),
+                    )
+                }
+            }
+        }
+    }
+
+    if (showSwitcher) {
+        ChangeStreamSheet(
+            substreams = state.substreams,
+            currentUrl = state.source?.url,
+            sheetState = sheetState,
+            onPick = { substream ->
+                viewModel.switchTo(substream)
+                showSwitcher = false
+            },
+            onDismiss = { showSwitcher = false },
+        )
+    }
+}
+
+/** WebView + fullscreen-custom-view container, plus the overlay controls. */
+@Composable
+private fun PlayerArea(
+    player: WebViewPlayer,
+    isLandscape: Boolean,
+    state: PlayerUiState,
+    onBack: () -> Unit,
+    onChangeStream: () -> Unit,
+    now: Long,
+) {
+    val playerModifier = if (isLandscape) {
+        Modifier.fillMaxSize()
+    } else {
+        Modifier
+            .fillMaxWidth()
+            .aspectRatio(16f / 9f)
+    }
+
+    Column(Modifier.fillMaxSize()) {
+        Box(modifier = playerModifier) {
+        AndroidView(
+            factory = { player.webView },
+            update = { webView: WebView ->
+                webView.layoutParams = ViewGroup.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                )
+            },
+            modifier = Modifier.fillMaxSize(),
+        )
+        // Embed HTML5 fullscreen (Clappr) renders into this container.
+        AndroidView(
+            factory = { player.customViewContainer },
+            modifier = Modifier.fillMaxSize(),
+        )
+
+        // Top overlay: back button + title + Change Stream.
+        Row(
+            modifier = Modifier
+                .align(Alignment.TopStart)
+                .fillMaxWidth()
+                .background(Color.Black.copy(alpha = 0.45f))
+                .padding(horizontal = 4.dp, vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            IconButton(onClick = onBack) {
+                Icon(
+                    Icons.AutoMirrored.Filled.ArrowBack,
+                    contentDescription = "Back",
+                    tint = Color.White,
+                )
+            }
+            Text(
+                text = state.displayName.orEmpty(),
+                color = Color.White,
+                style = MaterialTheme.typography.titleSmall,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+            )
+            if (state.substreams.isNotEmpty()) {
+                IconButton(onClick = onChangeStream) {
+                    Icon(
+                        Icons.Filled.SwapHoriz,
+                        contentDescription = "Change Stream",
+                        tint = Color.White,
+                    )
+                }
+            }
+        }
+
+        // Landscape: info collapses to a bottom overlay bar.
+        if (isLandscape) {
+            InfoBar(
+                state = state,
+                now = now,
+                onChangeStream = onChangeStream,
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .fillMaxWidth(),
+            )
+        }
+        }
+
+        // Portrait: info card under the player.
+        if (!isLandscape) {
+            InfoCard(
+                state = state,
+                now = now,
+                onChangeStream = onChangeStream,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+    }
+}
+
+/** Poster card, source tag, viewer count, countdown — the site's stream card, native. */
+@Composable
+private fun InfoCard(
+    state: PlayerUiState,
+    now: Long,
+    onChangeStream: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Row(
+        modifier = modifier
+            .background(MaterialTheme.colorScheme.surface)
+            .padding(12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (state.poster != null) {
+            AsyncImage(
+                model = state.poster,
+                contentDescription = state.displayName,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier
+                    .size(width = 96.dp, height = 54.dp)
+                    .clip(RoundedCornerShape(8.dp)),
+            )
+            Spacer(Modifier.width(12.dp))
+        }
+        Column(Modifier.weight(1f)) {
+            Text(
+                text = state.displayName.orEmpty(),
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Spacer(Modifier.height(4.dp))
+            InfoChips(state = state, now = now)
+        }
+        if (state.substreams.isNotEmpty()) {
+            IconButton(onClick = onChangeStream) {
+                Icon(Icons.Filled.SwapHoriz, contentDescription = "Change Stream")
+            }
+        }
+    }
+}
+
+/** Landscape variant: same facts in a translucent bottom bar over the video. */
+@Composable
+private fun InfoBar(
+    state: PlayerUiState,
+    now: Long,
+    onChangeStream: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Row(
+        modifier = modifier
+            .background(Color.Black.copy(alpha = 0.55f))
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = state.displayName.orEmpty(),
+            color = Color.White,
+            style = MaterialTheme.typography.titleSmall,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f),
+        )
+        InfoChips(state = state, now = now, onSurface = Color.White)
+        if (state.substreams.isNotEmpty()) {
+            IconButton(onClick = onChangeStream) {
+                Icon(
+                    Icons.Filled.SwapHoriz,
+                    contentDescription = "Change Stream",
+                    tint = Color.White,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun InfoChips(
+    state: PlayerUiState,
+    now: Long,
+    onSurface: Color = MaterialTheme.colorScheme.onSurfaceVariant,
+) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        state.sourceTag?.let { source ->
+            Text(
+                text = source,
+                style = MaterialTheme.typography.labelMedium,
+                color = onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        state.viewers?.let { viewers ->
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    Modifier
+                        .size(8.dp)
+                        .clip(RoundedCornerShape(4.dp))
+                        .background(Color(0xFFE5484D)),
+                )
+                Spacer(Modifier.width(4.dp))
+                Text(
+                    text = formatViewers(viewers),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = onSurface,
+                )
+            }
+        }
+        val countdown = Countdown.format(state.startsAt, now)
+        val badge = when {
+            countdown != null -> countdown
+            state.alwaysLive -> "24/7"
+            else -> "LIVE"
+        }
+        Text(
+            text = badge,
+            style = MaterialTheme.typography.labelMedium,
+            fontWeight = FontWeight.Medium,
+            color = Color.White,
+            modifier = Modifier
+                .clip(RoundedCornerShape(4.dp))
+                .background(
+                    if (countdown == null) Color(0xFFE5484D) else Color.Black.copy(alpha = 0.7f),
+                )
+                .padding(horizontal = 6.dp, vertical = 2.dp),
+        )
+    }
+}
+
+/** "Change Stream" popover over `substreams` (HD/SD variants), per the site's switcher. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ChangeStreamSheet(
+    substreams: List<Substream>,
+    currentUrl: String?,
+    sheetState: SheetState,
+    onPick: (Substream) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+    ) {
+        Text(
+            text = "Change Stream",
+            style = MaterialTheme.typography.titleMedium,
+            modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
+        )
+        substreams.forEach { substream ->
+            val label = substream.sourceTag ?: substream.name.ifBlank { "Source" }
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable { onPick(substream) }
+                    .padding(horizontal = 20.dp, vertical = 14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        text = substream.name.ifBlank { label },
+                        style = MaterialTheme.typography.bodyLarge,
+                    )
+                    if (substream.sourceTag != null && substream.name.isNotBlank()) {
+                        Text(
+                            text = substream.sourceTag,
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+                if (PlayerSourceResolver.resolve(substream)?.url == currentUrl) {
+                    Text(
+                        text = "Playing",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                }
+            }
+        }
+        Spacer(Modifier.height(24.dp))
+    }
+}
+
+/** Detail fetch failed and no cached fallback: full-screen error with retry. */
+@Composable
+private fun PlayerError(
+    message: String?,
+    name: String?,
+    onRetry: () -> Unit,
+    onBack: () -> Unit,
+) {
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(
+                text = name ?: "Stream",
+                style = MaterialTheme.typography.titleMedium,
+                color = Color.White,
+            )
+            Spacer(Modifier.height(8.dp))
+            Text(
+                text = message ?: "Could not load this stream",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.error,
+            )
+            Spacer(Modifier.height(12.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(
+                    "Retry",
+                    color = MaterialTheme.colorScheme.primary,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(8.dp))
+                        .clickable(onClick = onRetry)
+                        .padding(horizontal = 12.dp, vertical = 6.dp),
+                )
+                Text(
+                    "Go back",
+                    color = Color.White,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(8.dp))
+                        .clickable(onClick = onBack)
+                        .padding(horizontal = 12.dp, vertical = 6.dp),
+                )
+            }
+        }
+    }
+}
+
+/** Host of a source URL for the SSL policy; null when unparseable. */
+private fun hostOf(url: String): String? = runCatching { java.net.URI(url).host }.getOrNull()
