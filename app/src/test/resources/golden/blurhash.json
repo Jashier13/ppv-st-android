@@ -1,0 +1,29 @@
+{
+  "description": "Golden vectors for the BlurHash decoder (ui/util/BlurHash.kt), a port of the reference algorithm (woltapp/blurhash BlurHashDecoder.kt: 1-char size flag, exact-sRGB DC in chars 2..6, base-19 signed-quadratic AC, cos(pi*x*i/w)*cos(pi*y*j/h) basis, linear->sRGB output). Each vector is a valid 4x3-component reference hash and its expected 2x2 decode as whole sRGB bytes.",
+  "vectors": [
+    {
+      "blurhash": "LEHV6nWB2yk8pyo0adR*.7kCMdnj",
+      "note": "canonical reference vector (4x3 components)",
+      "expected2x2": [
+        [[135, 164, 177], [181, 180, 171]],
+        [[120, 148, 162], [158, 125, 108]]
+      ]
+    },
+    {
+      "blurhash": "L6PZfSi_.AyE_3t7t7R**0o#DgR4",
+      "note": "second reference vector (4x3 components)",
+      "expected2x2": [
+        [[229, 228, 226], [227, 225, 223]],
+        [[226, 222, 223], [214, 205, 194]]
+      ]
+    },
+    {
+      "blurhash": "LGF*+^00D%V@-7M{ayWBozVrWCWU",
+      "note": "colored vector (4x3 components)",
+      "expected2x2": [
+        [[92, 170, 0], [160, 213, 68]],
+        [[92, 178, 0], [146, 206, 51]]
+      ]
+    }
+  ]
+}

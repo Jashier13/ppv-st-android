@@ -1,0 +1,210 @@
+package st.ppvs.android.ui.components
+
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import coil3.compose.AsyncImage
+import st.ppvs.android.domain.Countdown
+import st.ppvs.android.domain.Stream
+import st.ppvs.android.ui.util.BlurHash
+
+/** Parses the API's `colors` entries (`#rrggbb`); ignores malformed values. */
+fun parseAccentColors(colors: List<String>): List<Color> = colors.mapNotNull { hex ->
+    runCatching {
+        val value = hex.removePrefix("#").toLong(16)
+        val rgb = if (hex.length == 8) value else value or 0x01000000L
+        Color(rgb)
+    }.getOrNull()
+}
+
+/**
+ * Stream card for the home/streams grids: poster with BlurHash placeholder,
+ * dominant-color accent gradient, title, tag/league label, viewer-count dot,
+ * and either a countdown chip (`D days, HH:MM:SS`) or a 24/7 badge.
+ */
+@Composable
+fun StreamCard(
+    stream: Stream,
+    nowMillis: Long,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val accent = parseAccentColors(stream.colors).firstOrNull()
+        ?: stream.blurhash?.let { hash ->
+            BlurHash.decode(hash)?.let { grid -> BlurHash.average(grid.flatten()) }
+        }
+        ?: MaterialTheme.colorScheme.surfaceVariant
+
+    Surface(
+        onClick = onClick,
+        modifier = modifier,
+        shape = RoundedCornerShape(12.dp),
+        color = MaterialTheme.colorScheme.surface,
+    ) {
+        Column {
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .aspectRatio(16f / 9f)
+                    .clip(RoundedCornerShape(topStart = 12.dp, topEnd = 12.dp))
+                    .background(accent),
+            ) {
+                // BlurHash placeholder grid behind the poster while it loads.
+                val blurGrid = remember(stream.blurhash) {
+                    stream.blurhash?.let { BlurHash.decode(it, width = 4, height = 4) }
+                }
+                if (blurGrid != null) {
+                    Canvas(Modifier.fillMaxSize()) {
+                        val cellW = size.width / blurGrid[0].size
+                        val cellH = size.height / blurGrid.size
+                        blurGrid.forEachIndexed { gy, row ->
+                            row.forEachIndexed { gx, color ->
+                                drawRect(
+                                    color = color,
+                                    topLeft = Offset(gx * cellW, gy * cellH),
+                                    size = Size(cellW, cellH),
+                                )
+                            }
+                        }
+                    }
+                }
+                if (stream.poster != null) {
+                    AsyncImage(
+                        model = stream.poster,
+                        contentDescription = stream.name,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                }
+                // Bottom scrim keeps overlay chips legible over any poster.
+                Box(
+                    Modifier
+                        .fillMaxWidth()
+                        .align(Alignment.BottomCenter)
+                        .background(
+                            Brush.verticalGradient(
+                                listOf(Color.Transparent, Color.Black.copy(alpha = 0.65f)),
+                            ),
+                        ),
+                )
+                stream.tag?.let { tag ->
+                    Text(
+                        text = tag,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = Color.White,
+                        modifier = Modifier
+                            .align(Alignment.TopStart)
+                            .padding(6.dp)
+                            .clip(RoundedCornerShape(4.dp))
+                            .background(Color.Black.copy(alpha = 0.6f))
+                            .padding(horizontal = 6.dp, vertical = 2.dp),
+                    )
+                }
+                CountdownOrLiveBadge(
+                    stream = stream,
+                    nowMillis = nowMillis,
+                    modifier = Modifier
+                        .align(Alignment.BottomEnd)
+                        .padding(6.dp),
+                )
+            }
+            Column(Modifier.padding(10.dp)) {
+                Text(
+                    text = stream.name,
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    modifier = Modifier.padding(top = 4.dp),
+                ) {
+                    stream.viewers?.let { viewers ->
+                        Box(
+                            Modifier
+                                .size(8.dp)
+                                .clip(CircleShape)
+                                .background(Color(0xFFE5484D)),
+                        )
+                        Text(
+                            text = formatViewers(viewers),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    stream.sourceTag?.let { source ->
+                        Text(
+                            text = source,
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** `D days, HH:MM:SS` countdown chip, or a "24/7" badge for always-live streams. */
+@Composable
+fun CountdownOrLiveBadge(
+    stream: Stream,
+    nowMillis: Long,
+    modifier: Modifier = Modifier,
+) {
+    val countdown = Countdown.format(stream.startsAt, nowMillis)
+    val text = when {
+        countdown != null -> countdown
+        stream.alwaysLive -> "24/7"
+        else -> "LIVE"
+    }
+    Text(
+        text = text,
+        style = MaterialTheme.typography.labelMedium,
+        fontWeight = FontWeight.Medium,
+        color = Color.White,
+        modifier = modifier
+            .clip(RoundedCornerShape(4.dp))
+            .background(
+                if (countdown == null) Color(0xFFE5484D) else Color.Black.copy(alpha = 0.7f),
+            )
+            .padding(horizontal = 6.dp, vertical = 2.dp),
+    )
+}
+
+/** Compact viewer count: 1500 → "1.5k", 2_400_000 → "2.4M". */
+fun formatViewers(viewers: Long): String = when {
+    viewers >= 1_000_000 -> String.format("%.1fM", viewers / 1_000_000.0)
+    viewers >= 1_000 -> String.format("%.1fk", viewers / 1_000.0)
+    else -> viewers.toString()
+}
