@@ -1,0 +1,44 @@
+package st.ppvs.android.data.db
+
+import androidx.room.Entity
+import androidx.room.Index
+import androidx.room.PrimaryKey
+
+/**
+ * Last good `/api/streams` payload — single row (id = 1).
+ * Stored as the raw JSON response so parsing quirks can be re-applied on read
+ * and the cache survives model changes.
+ */
+@Entity(tableName = "schedule_cache")
+data class ScheduleCacheEntity(
+    @PrimaryKey val id: Int = SINGLE_ROW,
+    val payload: String,
+    /** Unix millis when the payload was successfully fetched. */
+    val fetchedAt: Long,
+) {
+    companion object {
+        const val SINGLE_ROW = 1
+    }
+}
+
+/**
+ * Per-stream chat history. [uuid] is the server message id used for
+ * `reconnect={lastMessageUuid}` resume in Phase 5.
+ */
+@Entity(
+    tableName = "chat_messages",
+    indices = [Index("streamId", "timestamp")],
+)
+data class ChatMessageEntity(
+    @PrimaryKey val uuid: String,
+    val streamId: Long,
+    val username: String,
+    val color: String? = null,
+    val effect: String? = null,
+    val shadowColor: String? = null,
+    val text: String,
+    /** Unix millis (client-side ordering). */
+    val timestamp: Long,
+    /** Comma-joined role badges: Admin, VIP, System. */
+    val badges: String? = null,
+)

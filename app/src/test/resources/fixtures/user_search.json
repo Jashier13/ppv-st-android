@@ -1,0 +1,7 @@
+{
+  "success": true,
+  "data": [
+    { "id": 4021, "username": "streamfan", "username_color": "#ff0000" },
+    { "id": 4022, "username": "moddude", "username_color": "#00ff00" }
+  ]
+}

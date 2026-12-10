@@ -1,0 +1,59 @@
+package st.ppvs.android.ui.streams
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+import st.ppvs.android.data.repo.Schedule
+import st.ppvs.android.data.repo.StreamsRepository
+import javax.inject.Inject
+
+/** UDF state for the home/screen listings (Phase 2 consumes this). */
+data class StreamsUiState(
+    val loading: Boolean = false,
+    val schedule: Schedule? = null,
+    val error: String? = null,
+)
+
+@HiltViewModel
+class StreamsViewModel @Inject constructor(
+    private val repository: StreamsRepository,
+) : ViewModel() {
+
+    private val _uiState = MutableStateFlow(StreamsUiState())
+    val uiState: StateFlow<StreamsUiState> = _uiState.asStateFlow()
+
+    init {
+        // Show the cached schedule immediately, then refresh from the network.
+        viewModelScope.launch {
+            repository.cachedOnce()?.let { cached ->
+                _uiState.value = _uiState.value.copy(schedule = cached)
+            }
+        }
+        refresh()
+    }
+
+    fun refresh() {
+        viewModelScope.launch {
+            _uiState.value = _uiState.value.copy(loading = true, error = null)
+            repository.refresh()
+                .onSuccess { schedule ->
+                    _uiState.value = _uiState.value.copy(loading = false, schedule = schedule)
+                }
+                .onFailure { error ->
+                    // Keep any cached schedule visible; surface the error alongside.
+                    _uiState.value = _uiState.value.copy(
+                        loading = false,
+                        error = error.message ?: "Network error",
+                    )
+                }
+        }
+    }
+
+    fun detail(id: Long, onResult: (Result<st.ppvs.android.domain.StreamDetail>) -> Unit) {
+        viewModelScope.launch { onResult(repository.detail(id)) }
+    }
+}

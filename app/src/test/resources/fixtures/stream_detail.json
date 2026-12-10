@@ -1,0 +1,53 @@
+{
+  "success": true,
+  "data": {
+    "id": 18172,
+    "name": "NFL Network",
+    "poster": "https://static.ppvservices.st/assets/thumb/abc123-thumbnail.jpg",
+    "tag": "24/7 channel",
+    "source_tag": "HD | NFL Network (ESPN)",
+    "source_tag_raw": "NFL Network (ESPN)",
+    "description": "Watch NFL Network in HD for FREE on ppv.st - high quality live streams",
+    "m3u8": "",
+    "source_type": "playlist",
+    "sources": [
+      {
+        "name": "External Player Frame",
+        "default": true,
+        "type": "iframe",
+        "data": "https://taifood-blog.asia/embed/nfl-network"
+      }
+    ],
+    "substreams": [
+      {
+        "id": 18173,
+        "name": "NFL Network SD",
+        "tag": "SD",
+        "uri_name": "nfl-network-540p",
+        "source_tag": "SD | NFL Network",
+        "locale": "en",
+        "iframe": "https://taifood-blog.asia/embed/nfl-network-540p",
+        "sources": [
+          {
+            "name": "External Player Frame",
+            "default": true,
+            "type": "iframe",
+            "data": "https://taifood-blog.asia/embed/nfl-network-540p"
+          }
+        ]
+      }
+    ],
+    "start_timestamp": 0,
+    "end_timestamp": 0,
+    "locale": "en",
+    "category": 26,
+    "vip_stream": false,
+    "auth": false,
+    "server_id": 18,
+    "uri": "nfl-network",
+    "uuid": "",
+    "token": "",
+    "vip_mpegts": "",
+    "viewers": 19
+  }
+}
