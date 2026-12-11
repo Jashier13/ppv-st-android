@@ -52,6 +52,12 @@ android {
     testOptions {
         // JUnit 5 (Jupiter) for unit tests per task list
         unitTests.all { it.useJUnitPlatform() }
+        // Robolectric needs merged Android resources/assets (Phase 4 ad-filter tests)
+        unitTests.isIncludeAndroidResources = true
+        // Plain-JVM tests touch android.os.Looper via LiveData.setValue (e.g.
+        // EdsunsAdFilterEngineTest's master-switch check); stubs must return
+        // defaults instead of throwing "Stub!".
+        unitTests.isReturnDefaultValues = true
     }
 }
 
@@ -114,14 +120,39 @@ dependencies {
     // Preferences (dark/light/system theme mode)
     implementation(libs.androidx.datastore.preferences)
 
+    // Ad blocking (Phase 4): Edsuns/AdblockAndroid via JitPack (LGPL-2.1).
+    // Version 0.9.1 = the repo's latest tag (research doc said "1.0"; no such
+    // tag exists — JitPack only has v0.9.0/v0.9.1).
+    implementation(libs.adblock.ad.filter) {
+        // anko 0.10.4 was jcenter-only and jcenter is EOL; verified the AAR's
+        // bytecode never references org.jetbrains.anko — dead transitive dep.
+        exclude(group = "org.jetbrains.anko", module = "anko-commons")
+        exclude(group = "org.jetbrains.anko", module = "anko-design")
+    }
+    // Runtime-scope transitive of ad-filter; declared for compile visibility
+    // (defensive WorkManager init in PpvsApplication + Robolectric tests).
+    implementation(libs.androidx.work.runtime.ktx)
+
     testImplementation(libs.junit.jupiter)
     testImplementation(libs.junit.jupiter.params)
     testImplementation(libs.mockk)
     testImplementation(libs.turbine)
     testImplementation(libs.mockwebserver3)
     testImplementation(libs.kotlinx.coroutines.test)
+    // Native core of the ad-filter lib. Runtime-scope transitive of ad-filter,
+    // but declared explicitly: EdsunsAdFilterEngine's shouldIntercept call uses
+    // a default parameter of type adblock-client's ResourceType (compile
+    // visibility), and the integration tests reference AdBlockClient directly.
+    implementation(libs.adblock.client)
+    // Robolectric on the JUnit Platform (experimental JUnit 5 support, 4.19+)
+    testImplementation(libs.robolectric.junit.platform)
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
 
     androidTestImplementation(libs.mockk.android)
     androidTestImplementation(libs.room.testing)
+    // Instrumented tests (Phase 4): the real adblock-client native core only
+    // loads on a device ABI — AdFilterNativeTest mirrors the JVM integration
+    // tests there (run with connectedDebugAndroidTest).
+    androidTestImplementation(libs.androidx.test.ext.junit)
+    androidTestImplementation(libs.androidx.test.runner)
 }

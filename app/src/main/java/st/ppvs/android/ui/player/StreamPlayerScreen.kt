@@ -95,7 +95,11 @@ fun StreamPlayerScreen(
         }
     }
 
-    val player = remember { WebViewPlayer(context) }
+    val player = remember {
+        // Phase 4: attach the ad-filter engine (Edsuns via DI) — it registers
+        // its JS bridges and starts intercepting this WebView's requests.
+        WebViewPlayer(context).apply { setAdFilter(viewModel.adFilter) }
+    }
     var loadFailure by remember { mutableStateOf<String?>(null) }
     var showSwitcher by remember { mutableStateOf(false) }
     val sheetState = rememberModalBottomSheetState()

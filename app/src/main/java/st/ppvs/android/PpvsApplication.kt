@@ -1,11 +1,61 @@
 package st.ppvs.android
 
 import android.app.Application
+import android.content.Context
+import androidx.work.Configuration
+import androidx.work.WorkManager
 import dagger.hilt.android.HiltAndroidApp
+import io.github.edsuns.adfilter.AdFilter
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import st.ppvs.android.adblock.AdFilterSeeder
+import st.ppvs.android.adblock.EdsunsAdFilterEngine
+import st.ppvs.android.data.repo.SettingsRepository
+import javax.inject.Inject
 
 /**
- * Single application class. Hilt entry point; Phase 4 will initialise
- * the Edsuns AdFilter engine here.
+ * Single application class. Hilt entry point; Phase 4 initialises the
+ * Edsuns AdFilter engine here: create the library singleton, seed the
+ * filter subscriptions + bundled ppv.st custom list, and apply the
+ * persisted ad-block preference (default: on).
  */
 @HiltAndroidApp
-class PpvsApplication : Application()
+class PpvsApplication : Application() {
+
+    @Inject lateinit var adFilterEngine: EdsunsAdFilterEngine
+    @Inject lateinit var settingsRepository: SettingsRepository
+
+    private val applicationScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+
+    override fun attachBaseContext(base: Context) {
+        super.attachBaseContext(base)
+        // The Edsuns engine builds its FilterViewModel on create, which calls
+        // WorkManager.getInstance. Hilt injects this Application's fields in
+        // Hilt_PpvsApplication.onCreate — BEFORE PpvsApplication.onCreate runs —
+        // so initialise WorkManager here (earliest hook). On device the manifest's
+        // WorkManagerInitializer provider already ran; double init is swallowed.
+        runCatching {
+            // NB: pass `this`, not `base` — WorkManagerImpl.initialize calls
+            // context.getApplicationContext(), which is null on the raw base
+            // context at attach time (NPE). Application.getApplicationContext()
+            // returns the just-attached base.
+            WorkManager.initialize(
+                this,
+                Configuration.Builder().setMinimumLoggingLevel(android.util.Log.ERROR).build(),
+            )
+        }
+    }
+
+    override fun onCreate() {
+        super.onCreate()
+        // Idempotent: the DI module calls the same create().
+        AdFilter.create(this)
+        AdFilterSeeder.seed(this, adFilterEngine)
+        applicationScope.launch {
+            adFilterEngine.setEnabled(settingsRepository.adBlockEnabled.first())
+        }
+    }
+}

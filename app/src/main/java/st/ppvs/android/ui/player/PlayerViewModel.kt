@@ -7,6 +7,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import st.ppvs.android.adblock.AdFilterEngine
 import st.ppvs.android.data.repo.StreamsRepository
 import st.ppvs.android.domain.Stream
 import st.ppvs.android.domain.StreamDetail
@@ -45,6 +46,8 @@ data class PlayerUiState(
 @HiltViewModel
 class PlayerViewModel @Inject constructor(
     private val repository: StreamsRepository,
+    /** Ad-blocking engine (Phase 4) attached to the player by the screen. */
+    val adFilter: AdFilterEngine,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(PlayerUiState())

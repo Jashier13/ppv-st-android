@@ -21,7 +21,8 @@ coreKtx = "1.17.0"
 junit5 = "6.0.1"
 mockk = "1.14.13"
 turbine = "1.2.1"
-adblock = "1.0"
+adblock = "0.9.1"
+robolectric = "4.19-beta-1"
 
 [libraries]
 androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
@@ -71,14 +72,24 @@ kotlinx-coroutines-android = { group = "org.jetbrains.kotlinx", name = "kotlinx-
 kotlinx-coroutines-test = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-test", version.ref = "coroutines" }
 kotlinx-serialization-json = { group = "org.jetbrains.kotlinx", name = "kotlinx-serialization-json", version.ref = "serialization" }
 
+androidx-test-ext-junit = { group = "androidx.test.ext", name = "junit", version = "1.2.1" }
+androidx-test-runner = { group = "androidx.test", name = "runner", version = "1.6.2" }
+
 junit-jupiter = { group = "org.junit.jupiter", name = "junit-jupiter", version.ref = "junit5" }
 junit-jupiter-params = { group = "org.junit.jupiter", name = "junit-jupiter-params", version.ref = "junit5" }
 mockk = { group = "io.mockk", name = "mockk", version.ref = "mockk" }
 mockk-android = { group = "io.mockk", name = "mockk-android", version.ref = "mockk" }
 turbine = { group = "app.cash.turbine", name = "turbine", version.ref = "turbine" }
+robolectric-junit-platform = { group = "org.robolectric", name = "junit-platform", version.ref = "robolectric" }
 
 # Edsuns/AdblockAndroid (via JitPack) — wired in Phase 4
 adblock-ad-filter = { group = "com.github.Edsuns.AdblockAndroid", name = "ad-filter", version.ref = "adblock" }
+adblock-client = { group = "com.github.Edsuns.AdblockAndroid", name = "adblock-client", version.ref = "adblock" }
+# The ad-filter lib pulls work-runtime-ktx at runtime scope only; declared here
+# because PpvsApplication + the Robolectric tests initialise WorkManager
+# defensively (the engine's FilterViewModel calls WorkManager.getInstance).
+# Pinned to the library's own transitive version to avoid drift.
+androidx-work-runtime-ktx = { group = "androidx.work", name = "work-runtime-ktx", version = "2.4.0" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }

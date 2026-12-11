@@ -14,6 +14,7 @@ import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import st.ppvs.android.adblock.NoOpAdFilter
 import st.ppvs.android.data.repo.Schedule
 import st.ppvs.android.data.repo.StreamsRepository
 import st.ppvs.android.domain.Stream
@@ -81,7 +82,7 @@ class PlayerViewModelTest {
     fun `detail success resolves the default iframe source`() = runTest {
         val repository = mockk<StreamsRepository>()
         coEvery { repository.detail(18172L) } returns Result.success(detail)
-        val viewModel = PlayerViewModel(repository)
+        val viewModel = PlayerViewModel(repository, NoOpAdFilter)
 
         viewModel.uiState.test {
             assertEquals(PlayerUiState(), awaitItem()) // initial
@@ -101,7 +102,7 @@ class PlayerViewModelTest {
         val repository = mockk<StreamsRepository>()
         coEvery { repository.detail(18172L) } returns Result.failure(IOException("boom"))
         coEvery { repository.cachedOnce() } returns cachedSchedule
-        val viewModel = PlayerViewModel(repository)
+        val viewModel = PlayerViewModel(repository, NoOpAdFilter)
 
         viewModel.uiState.test {
             awaitItem() // initial
@@ -120,7 +121,7 @@ class PlayerViewModelTest {
         val repository = mockk<StreamsRepository>()
         coEvery { repository.detail(18172L) } returns Result.failure(IOException("boom"))
         coEvery { repository.cachedOnce() } returns null
-        val viewModel = PlayerViewModel(repository)
+        val viewModel = PlayerViewModel(repository, NoOpAdFilter)
 
         viewModel.uiState.test {
             awaitItem() // initial
@@ -137,7 +138,7 @@ class PlayerViewModelTest {
     fun `switchTo replaces the source with the substream's`() = runTest {
         val repository = mockk<StreamsRepository>()
         coEvery { repository.detail(18172L) } returns Result.success(detail)
-        val viewModel = PlayerViewModel(repository)
+        val viewModel = PlayerViewModel(repository, NoOpAdFilter)
 
         viewModel.uiState.test {
             awaitItem() // initial

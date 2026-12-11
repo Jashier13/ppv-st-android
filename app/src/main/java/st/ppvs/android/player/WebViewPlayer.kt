@@ -91,13 +91,23 @@ class WebViewPlayer(
                 request: WebResourceRequest,
             ): WebResourceResponse? {
                 val engine = adFilter ?: return null
-                return if (engine.shouldIntercept(request.url.toString())) blockedResponse() else null
+                // Never block the embed document itself — the embed host rotates
+                // and is API-provided; only subresources are filtered (same
+                // guard the Edsuns engine applies for its WebView overload).
+                if (request.isForMainFrame) return null
+                val documentUrl = view.url ?: request.url.toString()
+                return if (engine.shouldIntercept(request.url.toString(), documentUrl)) {
+                    blockedResponse()
+                } else {
+                    null
+                }
             }
 
             override fun onPageStarted(view: WebView, url: String?, favicon: Bitmap?) {
                 url ?: return
-                // Scriptlet rules run off the UI thread inside the engine.
-                adFilter?.performScript(url)
+                // Scriptlet/element-hiding rules run off the critical path
+                // inside the engine (serialized + hopped to the UI thread).
+                adFilter?.performScript(view, url)
                 onPageStarted?.invoke(url)
             }
 
@@ -152,6 +162,9 @@ class WebViewPlayer(
 
     override fun setAdFilter(engine: AdFilterEngine?) {
         adFilter = engine
+        // One-time per-WebView setup: Edsuns registers its element-hiding /
+        // scriptlet JS bridges here.
+        engine?.setupWebView(webView)
     }
 
     override fun setKeepScreenOn(enabled: Boolean) {

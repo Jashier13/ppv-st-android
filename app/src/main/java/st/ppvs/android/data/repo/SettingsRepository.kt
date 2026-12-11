@@ -35,6 +35,7 @@ class SettingsRepository @Inject constructor(
 ) {
 
     private val themeModeKey = stringPreferencesKey("nuxt-color-mode")
+    private val adBlockEnabledKey = booleanPreferencesKey("adblock-enabled")
 
     val themeMode: Flow<ThemeMode> = context.prefsDataStore.data.map { prefs ->
         ThemeMode.from(prefs[themeModeKey])
@@ -42,5 +43,14 @@ class SettingsRepository @Inject constructor(
 
     suspend fun setThemeMode(mode: ThemeMode) {
         context.prefsDataStore.edit { prefs -> prefs[themeModeKey] = mode.stored }
+    }
+
+    /** Ad blocking master switch (Phase 4). Default: on. */
+    val adBlockEnabled: Flow<Boolean> = context.prefsDataStore.data.map { prefs ->
+        prefs[adBlockEnabledKey] ?: true
+    }
+
+    suspend fun setAdBlockEnabled(enabled: Boolean) {
+        context.prefsDataStore.edit { prefs -> prefs[adBlockEnabledKey] = enabled }
     }
 }

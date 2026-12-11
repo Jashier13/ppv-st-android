@@ -1,0 +1,26 @@
+! ppv.st custom filter list — rotating embed/ad host patterns (Phase 4)
+! Bundled with the app (assets/filters/ppv-st.txt); seeded into the engine's
+! custom filter on every launch. "Report an ad" in Settings appends more
+! rules to the same custom filter.
+!
+! The embed host rotates (observed: taifood-blog.asia) and must never be
+! hardcoded as a block target — the embed document itself is first-party and
+! must keep loading. Ad creatives are served inside the embed page (Clappr),
+! usually as third-party requests or via the player's ad plugin.
+
+! Observed embed host: block its third-party requests (ads/tracking),
+! keep the embed document itself loading.
+||taifood-blog.asia^$third-party
+
+! Common popunder/track endpoints seen around ppv.st-style embeds.
+||popads.net^$third-party
+||popcash.net^$third-party
+||propellerads.com^$third-party
+||exoclick.com^$third-party
+||clickaine.com^$third-party
+||adsterratech.com^$third-party
+
+! Template for rotating embed hosts — extend as observed (ABP syntax):
+! ||<embed-host>^$third-party
+! <embed-host>##.ad-container
+! <embed-host>#%#//scriptlet('abort-on-property-read', 'AdPlugin')
