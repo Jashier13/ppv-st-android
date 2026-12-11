@@ -19,7 +19,9 @@ object DatabaseModule {
     @Provides
     @Singleton
     fun provideDatabase(@ApplicationContext context: Context): PpvsDatabase =
-        Room.databaseBuilder(context, PpvsDatabase::class.java, PpvsDatabase.NAME).build()
+        Room.databaseBuilder(context, PpvsDatabase::class.java, PpvsDatabase.NAME)
+            .addMigrations(PpvsDatabase.MIGRATION_1_2)
+            .build()
 
     @Provides
     fun provideScheduleCacheDao(db: PpvsDatabase): ScheduleCacheDao = db.scheduleCacheDao()

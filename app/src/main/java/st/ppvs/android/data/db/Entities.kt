@@ -39,6 +39,11 @@ data class ChatMessageEntity(
     val text: String,
     /** Unix millis (client-side ordering). */
     val timestamp: Long,
-    /** Comma-joined role badges: Admin, VIP, System. */
+    /** Comma-joined role badges: ADMIN, VIP, SYSTEM (ChatBadge names). */
     val badges: String? = null,
+    /** ISO 3166-1 alpha-2 — rendered as a flag emoji (schema v2). */
+    val country: String? = null,
+    /** Discord-linked identity shown in chat (schema v2). */
+    val discordUsername: String? = null,
+    val discordId: String? = null,
 )

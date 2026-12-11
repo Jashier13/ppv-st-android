@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Chat
 import androidx.compose.material.icons.filled.SwapHoriz
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -55,6 +56,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
 import kotlinx.coroutines.delay
 import st.ppvs.android.domain.Countdown
+import st.ppvs.android.ui.chat.ChatPanel
+import st.ppvs.android.ui.chat.ChatViewModel
 import st.ppvs.android.domain.Substream
 import st.ppvs.android.player.EmbedSslPolicy
 import st.ppvs.android.player.PlayerSource
@@ -66,6 +69,8 @@ import st.ppvs.android.ui.components.formatViewers
  * Stream player screen (Phase 3): fullscreen WebView playing the API-provided
  * iframe embed, with the stream info card (poster, source tag, viewer count,
  * countdown) and the site's "Change Stream" switcher over `substreams`.
+ * Phase 5 adds the live chat panel (guests included — no auth gate): inline
+ * under the player in portrait, in a bottom sheet in landscape.
  *
  * Player state requirements: keep-screen-on while open, back navigation walks
  * the WebView's history first then pops, and orientation is handled without
@@ -103,6 +108,11 @@ fun StreamPlayerScreen(
     var loadFailure by remember { mutableStateOf<String?>(null) }
     var showSwitcher by remember { mutableStateOf(false) }
     val sheetState = rememberModalBottomSheetState()
+
+    // Phase 5: live chat — connects to wss://ws.television.st/chat for this stream.
+    val chatViewModel: ChatViewModel = hiltViewModel()
+    var showChat by remember { mutableStateOf(false) }
+    LaunchedEffect(streamId) { chatViewModel.start(streamId) }
 
     // Keep the screen on while the player is open.
     DisposableEffect(Unit) {
@@ -152,6 +162,9 @@ fun StreamPlayerScreen(
                 player = player,
                 isLandscape = isLandscape,
                 state = state,
+                chatViewModel = chatViewModel,
+                showChat = showChat,
+                onToggleChat = { showChat = !showChat },
                 onBack = onBack,
                 onChangeStream = { showSwitcher = true },
                 now = now,
@@ -192,6 +205,17 @@ fun StreamPlayerScreen(
         }
     }
 
+    // Landscape: chat lives in a bottom sheet over the fullscreen player.
+    if (showChat && isLandscape && state.source != null && !state.loading) {
+        ModalBottomSheet(onDismissRequest = { showChat = false }) {
+            Box(Modifier
+                .fillMaxWidth()
+                .height(480.dp)) {
+                ChatContent(chatViewModel)
+            }
+        }
+    }
+
     if (showSwitcher) {
         ChangeStreamSheet(
             substreams = state.substreams,
@@ -212,6 +236,9 @@ private fun PlayerArea(
     player: WebViewPlayer,
     isLandscape: Boolean,
     state: PlayerUiState,
+    chatViewModel: ChatViewModel,
+    showChat: Boolean,
+    onToggleChat: () -> Unit,
     onBack: () -> Unit,
     onChangeStream: () -> Unit,
     now: Long,
@@ -266,6 +293,17 @@ private fun PlayerArea(
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f),
             )
+            IconButton(onClick = onToggleChat) {
+                Icon(
+                    Icons.Filled.Chat,
+                    contentDescription = if (showChat) "Hide chat" else "Show chat",
+                    tint = if (showChat) {
+                        MaterialTheme.colorScheme.primary
+                    } else {
+                        Color.White
+                    },
+                )
+            }
             if (state.substreams.isNotEmpty()) {
                 IconButton(onClick = onChangeStream) {
                     Icon(
@@ -290,16 +328,40 @@ private fun PlayerArea(
         }
         }
 
-        // Portrait: info card under the player.
+        // Portrait: chat panel under the player when toggled, else the info card.
         if (!isLandscape) {
-            InfoCard(
-                state = state,
-                now = now,
-                onChangeStream = onChangeStream,
-                modifier = Modifier.fillMaxWidth(),
-            )
+            if (showChat) {
+                Box(
+                    Modifier
+                        .weight(1f)
+                        .fillMaxWidth()
+                        .background(MaterialTheme.colorScheme.background),
+                ) {
+                    ChatContent(chatViewModel)
+                }
+            } else {
+                InfoCard(
+                    state = state,
+                    now = now,
+                    onChangeStream = onChangeStream,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
         }
     }
+}
+
+/** Shared chat panel binding (portrait inline / landscape sheet). */
+@Composable
+private fun ChatContent(chatViewModel: ChatViewModel) {
+    val chatState by chatViewModel.uiState.collectAsStateWithLifecycle()
+    ChatPanel(
+        state = chatState,
+        onJoin = chatViewModel::join,
+        onSend = chatViewModel::send,
+        onVote = { pollId, optionId -> chatViewModel.vote(pollId, optionId) },
+        onDismissWarning = chatViewModel::dismissWarning,
+    )
 }
 
 /** Poster card, source tag, viewer count, countdown — the site's stream card, native. */

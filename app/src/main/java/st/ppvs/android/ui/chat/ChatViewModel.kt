@@ -1,0 +1,143 @@
+package st.ppvs.android.ui.chat
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import st.ppvs.android.data.repo.ChatRepository
+import st.ppvs.android.data.repo.toEntity
+import st.ppvs.android.data.ws.ChatSocket
+import st.ppvs.android.domain.ChatConnectionState
+import st.ppvs.android.domain.ChatEvent
+import st.ppvs.android.domain.ChatMessage
+import st.ppvs.android.domain.Poll
+import javax.inject.Inject
+
+/**
+ * UDF state for the live chat panel (Phase 5). [joined] implements the
+ * guest Enter-to-join gate: messages stream in regardless (chat works for
+ * guests without login — the player is never gated on auth), but the input
+ * only unlocks after the viewer explicitly joins.
+ */
+data class ChatUiState(
+    val streamId: Long = 0,
+    val messages: List<ChatMessage> = emptyList(),
+    val connection: ChatConnectionState = ChatConnectionState.Idle,
+    /** Latest viewer-count update from the socket; null → use stream detail viewers. */
+    val liveViewers: Long? = null,
+    val pinned: ChatMessage? = null,
+    val poll: Poll? = null,
+    val joined: Boolean = false,
+    /** "This chat may contain foul language…" banner dismissal (per session). */
+    val warningDismissed: Boolean = false,
+    /** Option the local user voted for (prevents double votes while syncing). */
+    val myVote: Long? = null,
+) {
+    val canSend: Boolean get() = joined && connection.isOpen
+    val reconnecting: Boolean get() = connection is ChatConnectionState.Connecting && connection.attempt > 1
+}
+
+@HiltViewModel
+class ChatViewModel @Inject constructor(
+    private val chatSocket: ChatSocket,
+    private val chatRepository: ChatRepository,
+) : ViewModel() {
+
+    private val _uiState = MutableStateFlow(ChatUiState())
+    val uiState: StateFlow<ChatUiState> = _uiState.asStateFlow()
+
+    private var connection: st.ppvs.android.data.ws.ChatConnection? = null
+
+    /** Bind the chat to [streamId]: loads Room history, connects the socket. */
+    fun start(streamId: Long) {
+        if (_uiState.value.streamId == streamId && connection != null) return
+        connection?.disconnect()
+
+        _uiState.value = ChatUiState(streamId = streamId)
+        val connection = chatSocket.connect(streamId) { chatRepository.lastUuid(streamId) }
+        this.connection = connection
+
+        viewModelScope.launch {
+            connection.state.collect { state -> _uiState.update { it.copy(connection = state) } }
+        }
+        viewModelScope.launch {
+            connection.events.collect { event -> onEvent(streamId, event) }
+        }
+        viewModelScope.launch {
+            chatRepository.domainHistory(streamId).collect { messages ->
+                _uiState.update { it.copy(messages = messages) }
+            }
+        }
+        viewModelScope.launch { connection.run() }
+    }
+
+    private fun onEvent(streamId: Long, event: ChatEvent) {
+        viewModelScope.launch {
+            when (event) {
+                is ChatEvent.Message -> {
+                    // Persist first: Room is the render source (and lastUuid
+                    // resume depends on it), so nothing observed is lost.
+                    chatRepository.append(listOf(event.message.toEntity(streamId)))
+                }
+
+                is ChatEvent.ViewerCount ->
+                    _uiState.update { it.copy(liveViewers = event.viewers) }
+
+                is ChatEvent.Pinned -> _uiState.update { state ->
+                    val pinned = event.message
+                        ?: state.messages.firstOrNull { it.uuid == event.messageId }
+                    state.copy(pinned = pinned)
+                }
+
+                is ChatEvent.PollUpdate ->
+                    _uiState.update { it.copy(poll = event.poll, myVote = null) }
+
+                is ChatEvent.VoteUpdate -> _uiState.update { state ->
+                    val poll = state.poll?.takeIf { it.id == event.pollId } ?: return@update state
+                    state.copy(
+                        poll = poll.copy(
+                            options = poll.options.map { option ->
+                                option.copy(votes = event.optionVotes[option.id] ?: option.votes)
+                            },
+                        ),
+                    )
+                }
+            }
+        }
+    }
+
+    /** Guest Enter-to-join gate: unlocks the input. */
+    fun join() = _uiState.update { it.copy(joined = true) }
+
+    fun dismissWarning() = _uiState.update { it.copy(warningDismissed = true) }
+
+    /** `{"message":"<text>"}` — false when the socket is not open. */
+    fun send(text: String): Boolean = connection?.send(text) == true
+
+    /** `{"vote":{"poll":id,"option":id}}` + optimistic local count. */
+    fun vote(pollId: Long, optionId: Long): Boolean {
+        if (_uiState.value.myVote != null) return false
+        val sent = connection?.sendVote(pollId, optionId) == true
+        _uiState.update { state ->
+            val poll = state.poll?.takeIf { it.id == pollId } ?: return@update state
+            state.copy(
+                myVote = optionId,
+                poll = poll.copy(
+                    options = poll.options.map {
+                        if (it.id == optionId) it.copy(votes = it.votes + 1) else it
+                    },
+                ),
+            )
+        }
+        return sent
+    }
+
+    override fun onCleared() {
+        connection?.disconnect()
+        super.onCleared()
+    }
+}
