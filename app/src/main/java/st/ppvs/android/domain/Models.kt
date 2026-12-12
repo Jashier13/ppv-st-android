@@ -167,3 +167,27 @@ data class UserResult(
     val username: String = "",
     val username_color: String? = null,
 )
+
+// ---------------------------------------------------------------------------
+// POST /api/streams/request — stream/event request (Phase 6)
+// ---------------------------------------------------------------------------
+
+/**
+ * Request payload for the site's `/request` feature. The endpoint is
+ * auth-gated ("You must be logged in to perform this action." — verified
+ * live 2026-12-11, before any field validation), so the exact field names
+ * the site posts are not observable without an account; this shape mirrors
+ * the form and is the contract the Phase-7 auth work will confirm.
+ */
+@Serializable
+data class StreamRequest(
+    val name: String,
+    val url: String? = null,
+    val notes: String? = null,
+)
+
+@Serializable
+data class RequestResponse(
+    val success: Boolean = false,
+    val error: String? = null,
+)

@@ -18,8 +18,13 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AddCircleOutline
+import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -70,6 +75,8 @@ private sealed interface HomeSection {
 fun HomeScreen(
     onStreamClick: (Stream) -> Unit,
     onStreamsClick: () -> Unit,
+    onMultiviewClick: () -> Unit = {},
+    onRequestClick: () -> Unit = {},
     modifier: Modifier = Modifier,
     viewModel: StreamsViewModel = hiltViewModel(),
 ) {
@@ -117,6 +124,18 @@ fun HomeScreen(
             TopAppBar(
                 title = { Text("ppv.st") },
                 actions = {
+                    IconButton(onClick = onMultiviewClick) {
+                        Icon(
+                            Icons.Filled.GridView,
+                            contentDescription = "Multiview",
+                        )
+                    }
+                    IconButton(onClick = onRequestClick) {
+                        Icon(
+                            Icons.Filled.AddCircleOutline,
+                            contentDescription = "Request a stream",
+                        )
+                    }
                     Text(
                         "Streams",
                         style = MaterialTheme.typography.labelLarge,

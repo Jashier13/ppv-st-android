@@ -1,18 +1,23 @@
 package st.ppvs.android.ui.settings
 
+import android.content.Intent
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -20,6 +25,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -28,17 +34,22 @@ import st.ppvs.android.data.repo.ThemeMode
 /**
  * Settings (v1 scope): color-mode preference (mirroring the site's
  * `nuxt-color-mode` behavior — dark default, light optional, system
- * respected) plus the Phase-4 ad-blocking controls: master toggle and the
- * "report an ad" custom-rule hook.
+ * respected), the Phase-4 ad-blocking controls (master toggle + "report an
+ * ad" hook) and the Phase-6 extras: analytics opt-out, IPTV playlist (M3U)
+ * export and the about/licenses screen.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsScreen(
+    onAboutClick: () -> Unit = {},
     modifier: Modifier = Modifier,
     viewModel: SettingsViewModel = hiltViewModel(),
 ) {
     val themeMode by viewModel.themeMode.collectAsStateWithLifecycle()
     val adBlockEnabled by viewModel.adBlockEnabled.collectAsStateWithLifecycle()
+    val analyticsEnabled by viewModel.analyticsEnabled.collectAsStateWithLifecycle()
+    val iptvExport by viewModel.iptvExport.collectAsStateWithLifecycle()
+    val context = LocalContext.current
     var reportedRule by remember { mutableStateOf("") }
     var reportSent by remember { mutableStateOf(false) }
 
@@ -46,7 +57,11 @@ fun SettingsScreen(
         modifier = modifier,
         topBar = { TopAppBar(title = { Text("Settings") }) },
     ) { padding ->
-        Column(Modifier.padding(padding)) {
+        Column(
+            Modifier
+                .padding(padding)
+                .verticalScroll(rememberScrollState()),
+        ) {
             Text(
                 "Appearance",
                 style = MaterialTheme.typography.titleMedium,
@@ -142,6 +157,117 @@ fun SettingsScreen(
                         modifier = Modifier.padding(top = 8.dp),
                     )
                 }
+            }
+
+            // -- Phase 6: analytics (Plausible pageviews, opt-out) ----------
+            Text(
+                "Analytics",
+                style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier.padding(start = 16.dp, top = 24.dp, bottom = 8.dp),
+            )
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .selectable(
+                        selected = analyticsEnabled,
+                        onClick = { viewModel.setAnalyticsEnabled(!analyticsEnabled) },
+                    )
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text("Send anonymous pageviews", style = MaterialTheme.typography.bodyLarge)
+                    Text(
+                        "Screen views go to the site's own Plausible (no IDs, no cookies) " +
+                            "so app traffic shows up next to site traffic.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                Switch(
+                    checked = analyticsEnabled,
+                    onCheckedChange = { viewModel.setAnalyticsEnabled(it) },
+                )
+            }
+
+            // -- Phase 6: IPTV playlist export ------------------------------
+            Text(
+                "IPTV playlist",
+                style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier.padding(start = 16.dp, top = 24.dp, bottom = 8.dp),
+            )
+            Column(Modifier.padding(horizontal = 16.dp)) {
+                Text(
+                    "Generate an M3U playlist from the cached schedule for IPTV apps. " +
+                        "Entries use the site's embed pages (direct playlists arrive with " +
+                        "native playback).",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                val export = iptvExport
+                Button(
+                    onClick = viewModel::exportIptvPlaylist,
+                    enabled = export !is SettingsViewModel.IptvExport.Exporting,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 8.dp),
+                ) {
+                    Text(
+                        when (export) {
+                            is SettingsViewModel.IptvExport.Exporting -> "Generating…"
+                            else -> "Generate M3U playlist"
+                        },
+                    )
+                }
+                when (export) {
+                    is SettingsViewModel.IptvExport.Ready -> {
+                        Text(
+                            "${export.channelCount} channels — ready to share.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            modifier = Modifier.padding(top = 8.dp),
+                        )
+                        OutlinedButton(
+                            onClick = {
+                                val intent = Intent(Intent.ACTION_SEND).apply {
+                                    type = "text/plain"
+                                    putExtra(Intent.EXTRA_SUBJECT, "ppv.st channels.m3u")
+                                    putExtra(Intent.EXTRA_TEXT, export.m3u)
+                                }
+                                runCatching {
+                                    context.startActivity(Intent.createChooser(intent, "Share playlist"))
+                                }
+                            },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(top = 8.dp),
+                        ) {
+                            Text("Share playlist")
+                        }
+                    }
+
+                    is SettingsViewModel.IptvExport.NoCache -> Text(
+                        "No cached schedule yet — open the app online once first.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error,
+                        modifier = Modifier.padding(top = 8.dp),
+                    )
+
+                    is SettingsViewModel.IptvExport.Failed -> Text(
+                        export.message,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error,
+                        modifier = Modifier.padding(top = 8.dp),
+                    )
+
+                    else -> Unit
+                }
+            }
+
+            // -- Phase 6: about & licenses -----------------------------------
+            TextButton(
+                onClick = onAboutClick,
+                modifier = Modifier.padding(start = 4.dp, top = 24.dp),
+            ) {
+                Text("About & licenses")
             }
         }
     }

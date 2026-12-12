@@ -13,6 +13,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import st.ppvs.android.adblock.AdFilterSeeder
 import st.ppvs.android.adblock.EdsunsAdFilterEngine
+import st.ppvs.android.data.analytics.AnalyticsReporter
 import st.ppvs.android.data.repo.SettingsRepository
 import javax.inject.Inject
 
@@ -27,6 +28,8 @@ class PpvsApplication : Application() {
 
     @Inject lateinit var adFilterEngine: EdsunsAdFilterEngine
     @Inject lateinit var settingsRepository: SettingsRepository
+
+    @Inject lateinit var analyticsReporter: AnalyticsReporter
 
     private val applicationScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
@@ -56,6 +59,11 @@ class PpvsApplication : Application() {
         AdFilterSeeder.seed(this, adFilterEngine)
         applicationScope.launch {
             adFilterEngine.setEnabled(settingsRepository.adBlockEnabled.first())
+        }
+        // Phase 6 analytics: gate the Plausible reporter on the persisted
+        // preference (default: on) — same pattern as the ad-block switch.
+        applicationScope.launch {
+            analyticsReporter.setEnabled(settingsRepository.analyticsEnabled.first())
         }
     }
 }

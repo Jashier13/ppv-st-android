@@ -17,7 +17,9 @@ import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import st.ppvs.android.adblock.AdFilterEngine
+import st.ppvs.android.data.repo.Schedule
 import st.ppvs.android.data.repo.SettingsRepository
+import st.ppvs.android.data.repo.StreamsRepository
 import st.ppvs.android.data.repo.ThemeMode
 
 /**
@@ -28,16 +30,22 @@ class SettingsViewModelTest {
 
     private val repository = mockk<SettingsRepository>(relaxed = true)
     private val adFilter = mockk<AdFilterEngine>(relaxed = true)
+    private val streamsRepository = mockk<StreamsRepository>()
     private val adBlockPref = MutableStateFlow(true)
+    private val analyticsPref = MutableStateFlow(true)
 
     @BeforeEach
     fun setUp() {
         Dispatchers.setMain(UnconfinedTestDispatcher())
         every { repository.adBlockEnabled } returns adBlockPref
         every { repository.themeMode } returns MutableStateFlow(ThemeMode.DARK)
+        every { repository.analyticsEnabled } returns analyticsPref
         // Persisted writes feed the preference flow, like DataStore does.
         coEvery { repository.setAdBlockEnabled(any()) } coAnswers {
             adBlockPref.value = firstArg()
+        }
+        coEvery { repository.setAnalyticsEnabled(any()) } coAnswers {
+            analyticsPref.value = firstArg()
         }
     }
 
@@ -46,7 +54,7 @@ class SettingsViewModelTest {
         Dispatchers.resetMain()
     }
 
-    private fun viewModel() = SettingsViewModel(repository, adFilter)
+    private fun viewModel() = SettingsViewModel(repository, adFilter, streamsRepository)
 
     @Test
     fun `ad-block toggle persists and applies to the engine`() = runTest {
@@ -70,5 +78,58 @@ class SettingsViewModelTest {
     fun `blank report is ignored`() {
         viewModel().reportAd("   ")
         verify(exactly = 0) { adFilter.reportAd(any()) }
+    }
+
+    @Test
+    fun `analytics toggle persists`() = runTest {
+        val vm = viewModel()
+        vm.analyticsEnabled.test {
+            assertEquals(true, awaitItem()) // default on
+            vm.setAnalyticsEnabled(false)
+            assertEquals(false, awaitItem())
+        }
+        coVerify(exactly = 1) { repository.setAnalyticsEnabled(false) }
+    }
+
+    @Test
+    fun `iptv export renders the cached schedule`() = runTest {
+        val schedule = Schedule(
+            categories = listOf(
+                st.ppvs.android.domain.StreamCategory(
+                    category = "Football",
+                    id = 1,
+                    streams = listOf(
+                        st.ppvs.android.domain.Stream(
+                            id = 10,
+                            name = "Match",
+                            iframe = "https://embed.example/10",
+                        ),
+                    ),
+                ),
+            ),
+            fetchedAt = 123L,
+            fromCache = true,
+        )
+        coEvery { streamsRepository.cachedOnce() } returns schedule
+        val vm = viewModel()
+        vm.iptvExport.test {
+            assertEquals(SettingsViewModel.IptvExport.Idle, awaitItem())
+            vm.exportIptvPlaylist()
+            val ready = awaitItem() as SettingsViewModel.IptvExport.Ready
+            assertEquals(1, ready.channelCount)
+            assertEquals(123L, ready.fetchedAt)
+            assertEquals(true, ready.m3u.startsWith("#EXTM3U"))
+        }
+    }
+
+    @Test
+    fun `iptv export without cache reports NoCache`() = runTest {
+        coEvery { streamsRepository.cachedOnce() } returns null
+        val vm = viewModel()
+        vm.iptvExport.test {
+            assertEquals(SettingsViewModel.IptvExport.Idle, awaitItem())
+            vm.exportIptvPlaylist()
+            assertEquals(SettingsViewModel.IptvExport.NoCache, awaitItem())
+        }
     }
 }

@@ -37,6 +37,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
@@ -161,7 +162,9 @@ fun ChatPanel(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.weight(1f),
                 )
-                TextButton(onClick = onJoin) { Text("Enter chat") }
+                TextButton(onClick = onJoin, modifier = Modifier.testTag("chat-join")) {
+                    Text("Enter chat")
+                }
             }
         }
     }
@@ -396,13 +399,17 @@ private fun ChatInput(
             enabled = enabled,
             placeholder = { Text(if (enabled) "Send a message…" else "Connecting…") },
             singleLine = true,
-            modifier = Modifier.weight(1f),
+            // Stable hook for the E2E smoke test.
+            modifier = Modifier
+                .weight(1f)
+                .testTag("chat-input"),
         )
         IconButton(
             enabled = enabled && text.isNotBlank(),
             onClick = {
                 if (onSend(text)) text = ""
             },
+            modifier = Modifier.testTag("chat-send"),
         ) {
             Icon(Icons.Filled.Send, contentDescription = "Send")
         }

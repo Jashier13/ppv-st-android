@@ -1,23 +1,23 @@
 package st.ppvs.android.ui.navigation
 
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AddCircleOutline
+import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.List
 import androidx.compose.material.icons.filled.Movie
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.NavType
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.compose.NavHost
@@ -25,8 +25,11 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+import st.ppvs.android.ui.about.AboutScreen
 import st.ppvs.android.ui.home.HomeScreen
+import st.ppvs.android.ui.multiview.MultiviewScreen
 import st.ppvs.android.ui.player.StreamPlayerScreen
+import st.ppvs.android.ui.request.RequestScreen
 import st.ppvs.android.ui.settings.SettingsScreen
 import st.ppvs.android.ui.streams.StreamsScreen
 import st.ppvs.android.ui.vod.VodScreen
@@ -40,6 +43,7 @@ object Routes {
     const val PLAYER = "player/{streamId}"
     const val MULTIVIEW = "multiview"
     const val REQUEST = "request"
+    const val ABOUT = "about"
 
     fun player(streamId: String) = "player/$streamId"
 }
@@ -61,6 +65,13 @@ fun PpvsNavHost() {
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route
     val showBottomBar = currentRoute in bottomTabs.map { it.first }
+
+    // Phase 6 analytics: one pageview per destination (gated by the Settings
+    // toggle inside PlausibleAnalytics; fire-and-forget, never blocks UI).
+    val navTracker: NavTrackerViewModel = hiltViewModel()
+    LaunchedEffect(currentRoute) {
+        currentRoute?.let(navTracker::track)
+    }
 
     Scaffold(
         bottomBar = {
@@ -109,6 +120,8 @@ fun PpvsNavHost() {
                     onStreamsClick = {
                         navController.navigate(Routes.STREAMS)
                     },
+                    onMultiviewClick = { navController.navigate(Routes.MULTIVIEW) },
+                    onRequestClick = { navController.navigate(Routes.REQUEST) },
                 )
             }
             composable(Routes.STREAMS) {
@@ -119,7 +132,9 @@ fun PpvsNavHost() {
                 )
             }
             composable(Routes.VOD) { VodScreen() }
-            composable(Routes.SETTINGS) { SettingsScreen() }
+            composable(Routes.SETTINGS) {
+                SettingsScreen(onAboutClick = { navController.navigate(Routes.ABOUT) })
+            }
             composable(
                 route = Routes.PLAYER,
                 arguments = listOf(navArgument("streamId") { type = NavType.StringType }),
@@ -130,15 +145,15 @@ fun PpvsNavHost() {
                     onBack = { navController.popBackStack() },
                 )
             }
-            composable(Routes.MULTIVIEW) { Placeholder("Multiview") }
-            composable(Routes.REQUEST) { Placeholder("Request") }
+            composable(Routes.MULTIVIEW) {
+                MultiviewScreen(onBack = { navController.popBackStack() })
+            }
+            composable(Routes.REQUEST) {
+                RequestScreen(onBack = { navController.popBackStack() })
+            }
+            composable(Routes.ABOUT) {
+                AboutScreen(onBack = { navController.popBackStack() })
+            }
         }
-    }
-}
-
-@Composable
-private fun Placeholder(name: String) {
-    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-        Text(name, style = MaterialTheme.typography.headlineMedium)
     }
 }

@@ -3,12 +3,16 @@ package st.ppvs.android.ui.settings
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import st.ppvs.android.adblock.AdFilterEngine
+import st.ppvs.android.data.export.M3uExporter
 import st.ppvs.android.data.repo.SettingsRepository
+import st.ppvs.android.data.repo.StreamsRepository
 import st.ppvs.android.data.repo.ThemeMode
 import javax.inject.Inject
 
@@ -17,6 +21,8 @@ class SettingsViewModel @Inject constructor(
     private val repository: SettingsRepository,
     /** Ad-blocking engine (Phase 4) — master switch + "report an ad" hook. */
     private val adFilter: AdFilterEngine,
+    /** Schedule source for the IPTV playlist export (Phase 6). */
+    private val streamsRepository: StreamsRepository,
 ) : ViewModel() {
 
     /** Default true until the preference loads — dark-first app. */
@@ -47,5 +53,44 @@ class SettingsViewModel @Inject constructor(
     fun reportAd(rule: String) {
         val trimmed = rule.trim()
         if (trimmed.isNotEmpty()) adFilter.reportAd(trimmed)
+    }
+
+    /**
+     * Anonymous usage analytics (Phase 6 — pageviews to the site's Plausible
+     * endpoint). Default: on; [st.ppvs.android.PpvsApplication] gates the
+     * reporter live off [SettingsRepository.analyticsEnabled].
+     */
+    val analyticsEnabled: StateFlow<Boolean> = repository.analyticsEnabled
+        .stateIn(viewModelScope, SharingStarted.Eagerly, true)
+
+    fun setAnalyticsEnabled(enabled: Boolean) {
+        viewModelScope.launch { repository.setAnalyticsEnabled(enabled) }
+    }
+
+    /** IPTV playlist (M3U) export state (Phase 6) — generated from the cached schedule. */
+    sealed interface IptvExport {
+        data object Idle : IptvExport
+        data object Exporting : IptvExport
+
+        /** [channelCount] = #EXTINF entries; [fetchedAt] = schedule cache age. */
+        data class Ready(val m3u: String, val channelCount: Int, val fetchedAt: Long) : IptvExport
+        data object NoCache : IptvExport
+        data class Failed(val message: String) : IptvExport
+    }
+
+    private val _iptvExport = MutableStateFlow<IptvExport>(IptvExport.Idle)
+    val iptvExport: StateFlow<IptvExport> = _iptvExport.asStateFlow()
+
+    fun exportIptvPlaylist() {
+        viewModelScope.launch {
+            _iptvExport.value = IptvExport.Exporting
+            _iptvExport.value = runCatching {
+                val schedule = streamsRepository.cachedOnce()
+                    ?: return@runCatching IptvExport.NoCache
+                val m3u = M3uExporter.render(schedule)
+                val channels = m3u.lineSequence().count { it.startsWith("#EXTINF") }
+                IptvExport.Ready(m3u, channels, schedule.fetchedAt)
+            }.getOrElse { IptvExport.Failed(it.message ?: "Export failed") }
+        }
     }
 }

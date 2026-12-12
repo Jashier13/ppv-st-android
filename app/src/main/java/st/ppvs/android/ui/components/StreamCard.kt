@@ -20,6 +20,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -63,7 +64,8 @@ fun StreamCard(
 
     Surface(
         onClick = onClick,
-        modifier = modifier,
+        // Stable hook for the E2E smoke test (launch → open stream → chat).
+        modifier = modifier.testTag("stream-card"),
         shape = RoundedCornerShape(12.dp),
         color = MaterialTheme.colorScheme.surface,
     ) {

@@ -11,6 +11,12 @@ plugins {
     alias(libs.plugins.kotlin.serialization)
     alias(libs.plugins.ksp)
     alias(libs.plugins.hilt)
+    // Phase 6: Firebase Crashlytics. google-services.json is a documented
+    // PLACEHOLDER (app/google-services.json) — swap in the real file from a
+    // Firebase console project to activate crash reporting; then flip the
+    // mapping/symbol upload flags below to true.
+    alias(libs.plugins.google.services)
+    alias(libs.plugins.firebase.crashlytics)
 }
 
 android {
@@ -37,6 +43,16 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro",
             )
+            // Placeholder Firebase project in v1: keep the R8 mapping local
+            // (no upload attempts against the fake project id). Flip both to
+            // true once a real google-services.json is in place. Note: with
+            // crashlytics-gradle 3.x on the new AGP variant API the
+            // `firebaseCrashlytics` DSL lives on the build types, not at the
+            // top level of the build script.
+            configure<com.google.firebase.crashlytics.buildtools.gradle.CrashlyticsExtension> {
+                mappingFileUploadEnabled = false
+                nativeSymbolUploadEnabled = false
+            }
         }
     }
 
@@ -133,6 +149,16 @@ dependencies {
     // (defensive WorkManager init in PpvsApplication + Robolectric tests).
     implementation(libs.androidx.work.runtime.ktx)
 
+    // Phase 6 — polish & extras
+    // Firebase Crashlytics (free tier). BOM-managed; placeholder
+    // google-services.json ships in v1 (see tasklist Phase 6 notes).
+    implementation(platform(libs.firebase.bom))
+    implementation(libs.firebase.crashlytics)
+    // Splash screen (API 26+ via the core-splashscreen compat layer).
+    implementation(libs.androidx.core.splashscreen)
+    // Custom Tabs — stream-request fallback opens ppv.st/request on-site.
+    implementation(libs.androidx.browser)
+
     testImplementation(libs.junit.jupiter)
     testImplementation(libs.junit.jupiter.params)
     testImplementation(libs.mockk)
@@ -155,4 +181,10 @@ dependencies {
     // tests there (run with connectedDebugAndroidTest).
     androidTestImplementation(libs.androidx.test.ext.junit)
     androidTestImplementation(libs.androidx.test.runner)
+    // Phase 6 — E2E smoke test (launch → pick category → open stream → chat
+    // sends). Drives the real app (real DI/network/chat) via compose rules;
+    // run with connectedDebugAndroidTest on a device/emulator.
+    androidTestImplementation(platform(libs.androidx.compose.bom))
+    androidTestImplementation(libs.androidx.compose.ui.test.junit4)
+    androidTestImplementation(libs.androidx.test.core)
 }

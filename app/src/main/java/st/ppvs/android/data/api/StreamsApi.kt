@@ -1,10 +1,14 @@
 package st.ppvs.android.data.api
 
+import retrofit2.http.Body
 import retrofit2.http.GET
+import retrofit2.http.POST
 import retrofit2.http.Path
 import retrofit2.http.Query
+import st.ppvs.android.domain.RequestResponse
 import st.ppvs.android.domain.ScheduleResponse
 import st.ppvs.android.domain.StreamDetailResponse
+import st.ppvs.android.domain.StreamRequest
 import st.ppvs.android.domain.UserSearchResponse
 import st.ppvs.android.domain.VodsResponse
 
@@ -22,6 +26,15 @@ interface StreamsApi {
     /** Richer record for one stream: sources[], substreams[], vip/auth flags. */
     @GET("api/streams/{id}")
     suspend fun detail(@Path("id") id: Long): StreamDetailResponse
+
+    /**
+     * Stream/event request (Phase 6, the site's `/request`). Auth-gated on
+     * the server side today — the app surfaces that gracefully and offers the
+     * on-site page (Custom Tab). The kotlinx-serialization body is string
+     * backed, so the failover interceptor's re-`proceed` retries stay safe.
+     */
+    @POST("api/streams/request")
+    suspend fun requestStream(@Body body: StreamRequest): RequestResponse
 }
 
 interface VodApi {

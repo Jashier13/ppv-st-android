@@ -23,6 +23,13 @@ mockk = "1.14.13"
 turbine = "1.2.1"
 adblock = "0.9.1"
 robolectric = "4.19-beta-1"
+# Phase 6 — polish & extras
+firebaseBom = "35.3.0"
+googleServices = "4.6.0"
+firebaseCrashlyticsPlugin = "3.0.8"
+splashscreen = "1.2.0"
+browser = "1.10.0"
+androidxTestCore = "1.6.1"
 
 [libraries]
 androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
@@ -82,6 +89,14 @@ mockk-android = { group = "io.mockk", name = "mockk-android", version.ref = "moc
 turbine = { group = "app.cash.turbine", name = "turbine", version.ref = "turbine" }
 robolectric-junit-platform = { group = "org.robolectric", name = "junit-platform", version.ref = "robolectric" }
 
+# Phase 6 — polish & extras
+firebase-bom = { group = "com.google.firebase", name = "firebase-bom", version.ref = "firebaseBom" }
+firebase-crashlytics = { group = "com.google.firebase", name = "firebase-crashlytics" }
+androidx-core-splashscreen = { group = "androidx.core", name = "core-splashscreen", version.ref = "splashscreen" }
+androidx-browser = { group = "androidx.browser", name = "browser", version.ref = "browser" }
+androidx-test-core = { group = "androidx.test", name = "core", version.ref = "androidxTestCore" }
+androidx-compose-ui-test-junit4 = { group = "androidx.compose.ui", name = "ui-test-junit4" }
+
 # Edsuns/AdblockAndroid (via JitPack) — wired in Phase 4
 adblock-ad-filter = { group = "com.github.Edsuns.AdblockAndroid", name = "ad-filter", version.ref = "adblock" }
 adblock-client = { group = "com.github.Edsuns.AdblockAndroid", name = "adblock-client", version.ref = "adblock" }
@@ -98,3 +113,6 @@ kotlin-compose = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "ko
 kotlin-serialization = { id = "org.jetbrains.kotlin.plugin.serialization", version.ref = "kotlin" }
 ksp = { id = "com.google.devtools.ksp", version.ref = "ksp" }
 hilt = { id = "com.google.dagger.hilt.android", version.ref = "hilt" }
+# Phase 6 — Firebase Crashlytics wiring (placeholder config ships in v1; see tasklist)
+google-services = { id = "com.google.gms.google-services", version.ref = "googleServices" }
+firebase-crashlytics = { id = "com.google.firebase.crashlytics", version.ref = "firebaseCrashlyticsPlugin" }

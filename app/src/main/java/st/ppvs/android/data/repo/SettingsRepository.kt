@@ -36,6 +36,7 @@ class SettingsRepository @Inject constructor(
 
     private val themeModeKey = stringPreferencesKey("nuxt-color-mode")
     private val adBlockEnabledKey = booleanPreferencesKey("adblock-enabled")
+    private val analyticsEnabledKey = booleanPreferencesKey("analytics-enabled")
 
     val themeMode: Flow<ThemeMode> = context.prefsDataStore.data.map { prefs ->
         ThemeMode.from(prefs[themeModeKey])
@@ -52,5 +53,18 @@ class SettingsRepository @Inject constructor(
 
     suspend fun setAdBlockEnabled(enabled: Boolean) {
         context.prefsDataStore.edit { prefs -> prefs[adBlockEnabledKey] = enabled }
+    }
+
+    /**
+     * Anonymous usage analytics (Phase 6 — pageviews to the site's Plausible
+     * endpoint). Default: on, mirroring the site's own auto-pageview posture;
+     * self-hosted, no IDs/cookies, opt-out here.
+     */
+    val analyticsEnabled: Flow<Boolean> = context.prefsDataStore.data.map { prefs ->
+        prefs[analyticsEnabledKey] ?: true
+    }
+
+    suspend fun setAnalyticsEnabled(enabled: Boolean) {
+        context.prefsDataStore.edit { prefs -> prefs[analyticsEnabledKey] = enabled }
     }
 }

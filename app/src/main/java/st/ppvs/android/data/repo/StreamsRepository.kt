@@ -5,9 +5,11 @@ import kotlinx.coroutines.flow.map
 import st.ppvs.android.data.api.StreamsApi
 import st.ppvs.android.data.db.ScheduleCacheDao
 import st.ppvs.android.data.db.ScheduleCacheEntity
+import st.ppvs.android.domain.RequestResponse
 import st.ppvs.android.domain.ScheduleResponse
 import st.ppvs.android.domain.StreamCategory
 import st.ppvs.android.domain.StreamDetail
+import st.ppvs.android.domain.StreamRequest
 import kotlinx.serialization.json.Json
 import java.io.IOException
 import javax.inject.Inject
@@ -63,6 +65,14 @@ class StreamsRepository @Inject constructor(
             }.getOrNull()
         }
     }
+
+    /**
+     * Stream/event request (Phase 6 — the site's `/request`). The endpoint is
+     * auth-gated server-side today; the UI surfaces that gracefully and offers
+     * the on-site page as a fallback.
+     */
+    suspend fun requestStream(request: StreamRequest): RequestResponse =
+        api.requestStream(request)
 
     suspend fun detail(id: Long): Result<StreamDetail> = runCatching {
         val response = api.detail(id)
