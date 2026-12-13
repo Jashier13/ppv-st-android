@@ -54,7 +54,10 @@ class SettingsViewModelTest {
         Dispatchers.resetMain()
     }
 
-    private fun viewModel() = SettingsViewModel(repository, adFilter, streamsRepository)
+    private val authRepository = mockk<st.ppvs.android.data.repo.AuthRepository>(relaxed = true)
+
+    private fun viewModel() =
+        SettingsViewModel(repository, adFilter, streamsRepository, authRepository)
 
     @Test
     fun `ad-block toggle persists and applies to the engine`() = runTest {

@@ -124,6 +124,8 @@ dependencies {
     implementation(libs.media3.exoplayer)
     implementation(libs.media3.exoplayer.hls)
     implementation(libs.media3.ui)
+    // MediaSessionService + MediaController — background-audio session service.
+    implementation(libs.media3.session)
 
     // Image loading
     implementation(libs.coil.compose)
@@ -158,6 +160,15 @@ dependencies {
     implementation(libs.androidx.core.splashscreen)
     // Custom Tabs — stream-request fallback opens ppv.st/request on-site.
     implementation(libs.androidx.browser)
+
+    // Phase 7 — auth.
+    // Cloudflare Turnstile: the task list names `de.citexnode:turnstile:1.0.0`
+    // (CitexNode/Turnstile-SDK-Kotlin, MIT). The artifact is not published to
+    // Maven Central and JitPack's build of the repo fails (plugin resolution),
+    // so the library's two source files are vendored verbatim under
+    // `de/citexnode/turnstile/` (package + API identical to the README).
+    // fragment-ktx is its only dependency beyond coroutines (already present).
+    implementation(libs.androidx.fragment.ktx)
 
     testImplementation(libs.junit.jupiter)
     testImplementation(libs.junit.jupiter.params)

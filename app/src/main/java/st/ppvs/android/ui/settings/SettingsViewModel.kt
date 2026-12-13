@@ -11,9 +11,11 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import st.ppvs.android.adblock.AdFilterEngine
 import st.ppvs.android.data.export.M3uExporter
+import st.ppvs.android.data.repo.AuthRepository
 import st.ppvs.android.data.repo.SettingsRepository
 import st.ppvs.android.data.repo.StreamsRepository
 import st.ppvs.android.data.repo.ThemeMode
+import st.ppvs.android.domain.AuthUser
 import javax.inject.Inject
 
 @HiltViewModel
@@ -23,7 +25,13 @@ class SettingsViewModel @Inject constructor(
     private val adFilter: AdFilterEngine,
     /** Schedule source for the IPTV playlist export (Phase 6). */
     private val streamsRepository: StreamsRepository,
+    /** Auth state for the Settings account section (Phase 7). */
+    private val authRepository: AuthRepository,
 ) : ViewModel() {
+
+    /** Logged-in user record, null when signed out (Phase 7). */
+    val accountUser: StateFlow<AuthUser?> = authRepository.user
+        .stateIn(viewModelScope, SharingStarted.Eagerly, authRepository.user.value)
 
     /** Default true until the preference loads — dark-first app. */
     val themeMode: StateFlow<ThemeMode> = repository.themeMode

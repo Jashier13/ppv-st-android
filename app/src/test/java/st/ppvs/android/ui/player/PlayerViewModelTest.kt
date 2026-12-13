@@ -22,6 +22,7 @@ import st.ppvs.android.domain.StreamCategory
 import st.ppvs.android.domain.StreamDetail
 import st.ppvs.android.domain.StreamSource
 import st.ppvs.android.domain.Substream
+import st.ppvs.android.player.NativePlaybackGate
 import st.ppvs.android.player.PlayerSource
 import java.io.IOException
 
@@ -82,7 +83,7 @@ class PlayerViewModelTest {
     fun `detail success resolves the default iframe source`() = runTest {
         val repository = mockk<StreamsRepository>()
         coEvery { repository.detail(18172L) } returns Result.success(detail)
-        val viewModel = PlayerViewModel(repository, NoOpAdFilter)
+        val viewModel = PlayerViewModel(repository, NoOpAdFilter, NativePlaybackGate())
 
         viewModel.uiState.test {
             assertEquals(PlayerUiState(), awaitItem()) // initial
@@ -102,7 +103,7 @@ class PlayerViewModelTest {
         val repository = mockk<StreamsRepository>()
         coEvery { repository.detail(18172L) } returns Result.failure(IOException("boom"))
         coEvery { repository.cachedOnce() } returns cachedSchedule
-        val viewModel = PlayerViewModel(repository, NoOpAdFilter)
+        val viewModel = PlayerViewModel(repository, NoOpAdFilter, NativePlaybackGate())
 
         viewModel.uiState.test {
             awaitItem() // initial
@@ -121,7 +122,7 @@ class PlayerViewModelTest {
         val repository = mockk<StreamsRepository>()
         coEvery { repository.detail(18172L) } returns Result.failure(IOException("boom"))
         coEvery { repository.cachedOnce() } returns null
-        val viewModel = PlayerViewModel(repository, NoOpAdFilter)
+        val viewModel = PlayerViewModel(repository, NoOpAdFilter, NativePlaybackGate())
 
         viewModel.uiState.test {
             awaitItem() // initial
@@ -138,7 +139,7 @@ class PlayerViewModelTest {
     fun `switchTo replaces the source with the substream's`() = runTest {
         val repository = mockk<StreamsRepository>()
         coEvery { repository.detail(18172L) } returns Result.success(detail)
-        val viewModel = PlayerViewModel(repository, NoOpAdFilter)
+        val viewModel = PlayerViewModel(repository, NoOpAdFilter, NativePlaybackGate())
 
         viewModel.uiState.test {
             awaitItem() // initial
@@ -153,6 +154,33 @@ class PlayerViewModelTest {
             viewModel.retry()
             awaitItem() // loading
             assertEquals("https://embed.example/embed/main", awaitItem().source?.url)
+        }
+    }
+
+    @Test
+    fun `detail with an m3u8 source resolves to native HLS playback`() = runTest {
+        val repository = mockk<StreamsRepository>()
+        coEvery { repository.detail(18172L) } returns Result.success(
+            detail.copy(
+                sources = listOf(
+                    StreamSource(
+                        name = "HD playlist",
+                        isDefault = true,
+                        type = "m3u8",
+                        data = "https://cdn.example/nfl/index.m3u8",
+                    ),
+                ),
+            ),
+        )
+        val viewModel = PlayerViewModel(repository, NoOpAdFilter, NativePlaybackGate())
+
+        viewModel.uiState.test {
+            awaitItem() // initial
+            viewModel.load(18172L)
+            awaitItem() // loading
+            val final = awaitItem()
+            assertTrue(final.source is PlayerSource.Hls)
+            assertEquals("https://cdn.example/nfl/index.m3u8", final.source?.url)
         }
     }
 }

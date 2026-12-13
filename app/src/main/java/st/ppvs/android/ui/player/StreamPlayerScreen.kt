@@ -1,9 +1,15 @@
 package st.ppvs.android.ui.player
 
+import android.app.Activity
+import android.app.PictureInPictureParams
+import android.content.ComponentName
+import android.content.Intent
 import android.content.res.Configuration
+import android.util.Rational
 import android.view.ViewGroup
 import android.webkit.WebView
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -22,6 +28,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Chat
+import androidx.compose.material.icons.filled.PictureInPictureAlt
 import androidx.compose.material.icons.filled.SwapHoriz
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -51,17 +58,25 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.core.content.ContextCompat
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.media3.session.MediaController
+import androidx.media3.session.SessionToken
 import coil3.compose.AsyncImage
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import st.ppvs.android.domain.Countdown
 import st.ppvs.android.ui.chat.ChatPanel
 import st.ppvs.android.ui.chat.ChatViewModel
 import st.ppvs.android.domain.Substream
 import st.ppvs.android.player.EmbedSslPolicy
+import st.ppvs.android.player.Media3Player
 import st.ppvs.android.player.PlayerSource
 import st.ppvs.android.player.PlayerSourceResolver
+import st.ppvs.android.player.PpvsPlaybackService
 import st.ppvs.android.player.WebViewPlayer
 import st.ppvs.android.ui.components.formatViewers
 
@@ -100,14 +115,53 @@ fun StreamPlayerScreen(
         }
     }
 
-    val player = remember {
+    val webPlayer = remember {
         // Phase 4: attach the ad-filter engine (Edsuns via DI) — it registers
         // its JS bridges and starts intercepting this WebView's requests.
         WebViewPlayer(context).apply { setAdFilter(viewModel.adFilter) }
     }
+
+    // Phase 8: native playback. When the resolved source is a direct HLS
+    // playlist, the screen binds the background-audio session service
+    // (MediaController → PpvsPlaybackService) and renders its ExoPlayer via
+    // Media3Player; iframe sources keep the WebView player (fallback).
+    val isNative = state.source is PlayerSource.Hls
+    var controller by remember { mutableStateOf<MediaController?>(null) }
+    var media3Player by remember { mutableStateOf<Media3Player?>(null) }
+    LaunchedEffect(isNative) {
+        if (!isNative) return@LaunchedEffect
+        val token = SessionToken(context, ComponentName(context, PpvsPlaybackService::class.java))
+        val future = MediaController.Builder(context, token).buildAsync()
+        future.addListener(
+            {
+                val connected = runCatching { future.get() }.getOrNull()
+                // If the screen was disposed before the connection landed,
+                // release immediately — don't leak the service binding.
+                if (isActive) controller = connected else connected?.release()
+            },
+            ContextCompat.getMainExecutor(context),
+        )
+        awaitCancellation()
+    }
+    LaunchedEffect(controller) {
+        media3Player = controller?.let { Media3Player(context, it) }
+    }
+
     var loadFailure by remember { mutableStateOf<String?>(null) }
     var showSwitcher by remember { mutableStateOf(false) }
     val sheetState = rememberModalBottomSheetState()
+
+    // PiP entry (manual button + MainActivity.onUserLeaveHint via the gate).
+    // enterPictureInPictureMode returns false when unsupported (API 37 removed
+    // pictureInPictureModeSupported); the manifest flag is the real gate.
+    val activity = LocalActivity.current
+    val enterPip: () -> Unit = {
+        activity?.enterPictureInPictureMode(
+            PictureInPictureParams.Builder()
+                .setAspectRatio(Rational(16, 9))
+                .build(),
+        )
+    }
 
     // Phase 5: live chat — connects to wss://ws.television.st/chat for this stream.
     val chatViewModel: ChatViewModel = hiltViewModel()
@@ -117,27 +171,65 @@ fun StreamPlayerScreen(
     // Keep the screen on while the player is open.
     DisposableEffect(Unit) {
         view.keepScreenOn = true
-        player.setKeepScreenOn(true)
+        webPlayer.setKeepScreenOn(true)
         onDispose {
             view.keepScreenOn = false
-            player.setKeepScreenOn(false)
-            player.release()
+            webPlayer.setKeepScreenOn(false)
+            webPlayer.release()
+        }
+    }
+
+    // Phase 8: gate auto-PiP while native playback is on screen; tear the
+    // controller down with the screen. In-app back (activity still resumed)
+    // ends playback via ACTION_STOP; backgrounding/PiP keeps the service
+    // running (background audio + notification).
+    DisposableEffect(isNative) {
+        viewModel.nativePlaybackGate.setActive(isNative)
+        onDispose {
+            viewModel.nativePlaybackGate.setActive(false)
+            media3Player?.release()
+            controller?.release()
+            controller = null
+            media3Player = null
+            val resumed = (activity ?: context as? Activity)
+                ?.let { it as? androidx.activity.ComponentActivity }
+                ?.lifecycle?.currentState?.isAtLeast(Lifecycle.State.RESUMED)
+            if (isNative && resumed == true) {
+                context.startService(
+                    Intent(context, PpvsPlaybackService::class.java)
+                        .setAction(PpvsPlaybackService.ACTION_STOP),
+                )
+            }
         }
     }
 
     // Load (or reload on quality switch) whenever the resolved source changes;
-    // refresh the SSL policy with the API-provided host before loading.
-    LaunchedEffect(state.source) {
+    // native sources go to the service-backed Media3Player, iframe sources to
+    // the WebView (SSL policy refreshed with the API-provided host first).
+    LaunchedEffect(state.source, media3Player) {
         val source = state.source ?: return@LaunchedEffect
-        player.sslPolicy = EmbedSslPolicy(knownHosts = setOfNotNull(hostOf(source.url)))
-        player.onSourceFailed = { loadFailure = it }
         loadFailure = null
-        player.load(source)
+        when (source) {
+            is PlayerSource.Hls -> media3Player?.let { player ->
+                player.onPlayerError = { loadFailure = it }
+                player.load(source)
+            }
+            is PlayerSource.Iframe -> {
+                webPlayer.sslPolicy = EmbedSslPolicy(knownHosts = setOfNotNull(hostOf(source.url)))
+                webPlayer.onSourceFailed = { loadFailure = it }
+                webPlayer.load(source)
+            }
+        }
     }
 
-    // Back: WebView history first, then pop the screen.
+    // Back: WebView history first (iframe playback), then pop the screen.
     BackHandler {
-        if (player.webView.canGoBack()) player.webView.goBack() else onBack()
+        val source = state.source
+        if (source is PlayerSource.Iframe && webPlayer.webView.canGoBack()) {
+            webPlayer.webView.goBack()
+        } else {
+            onBack()
+        }
     }
 
     Box(
@@ -159,7 +251,9 @@ fun StreamPlayerScreen(
             )
 
             else -> PlayerArea(
-                player = player,
+                webPlayer = webPlayer,
+                media3Player = media3Player,
+                isNative = isNative,
                 isLandscape = isLandscape,
                 state = state,
                 chatViewModel = chatViewModel,
@@ -167,6 +261,7 @@ fun StreamPlayerScreen(
                 onToggleChat = { showChat = !showChat },
                 onBack = onBack,
                 onChangeStream = { showSwitcher = true },
+                onEnterPip = enterPip,
                 now = now,
             )
         }
@@ -196,7 +291,11 @@ fun StreamPlayerScreen(
                             .clip(RoundedCornerShape(8.dp))
                             .clickable {
                                 loadFailure = null
-                                state.source?.let { player.load(it) }
+                                val source = state.source
+                                when {
+                                    source is PlayerSource.Hls -> media3Player?.load(source)
+                                    source != null -> webPlayer.load(source)
+                                }
                             }
                             .padding(horizontal = 12.dp, vertical = 6.dp),
                     )
@@ -230,10 +329,16 @@ fun StreamPlayerScreen(
     }
 }
 
-/** WebView + fullscreen-custom-view container, plus the overlay controls. */
+/**
+ * Playback surface + overlay controls. Native (HLS) playback renders the
+ * service-backed [Media3Player]'s media3-ui view; iframe playback keeps the
+ * WebView + its fullscreen-custom-view container (Phase 3/4 wiring).
+ */
 @Composable
 private fun PlayerArea(
-    player: WebViewPlayer,
+    webPlayer: WebViewPlayer,
+    media3Player: Media3Player?,
+    isNative: Boolean,
     isLandscape: Boolean,
     state: PlayerUiState,
     chatViewModel: ChatViewModel,
@@ -241,6 +346,7 @@ private fun PlayerArea(
     onToggleChat: () -> Unit,
     onBack: () -> Unit,
     onChangeStream: () -> Unit,
+    onEnterPip: () -> Unit,
     now: Long,
 ) {
     val playerModifier = if (isLandscape) {
@@ -253,23 +359,37 @@ private fun PlayerArea(
 
     Column(Modifier.fillMaxSize()) {
         Box(modifier = playerModifier) {
-        AndroidView(
-            factory = { player.webView },
-            update = { webView: WebView ->
-                webView.layoutParams = ViewGroup.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT,
-                    ViewGroup.LayoutParams.MATCH_PARENT,
-                )
-            },
-            modifier = Modifier.fillMaxSize(),
-        )
-        // Embed HTML5 fullscreen (Clappr) renders into this container.
-        AndroidView(
-            factory = { player.customViewContainer },
-            modifier = Modifier.fillMaxSize(),
-        )
+        if (isNative && media3Player != null) {
+            // Phase 8: native HLS playback (service-backed ExoPlayer).
+            AndroidView(
+                factory = { media3Player.playerView },
+                modifier = Modifier.fillMaxSize(),
+            )
+        } else {
+            AndroidView(
+                factory = { webPlayer.webView },
+                update = { webView: WebView ->
+                    webView.layoutParams = ViewGroup.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT,
+                        ViewGroup.LayoutParams.MATCH_PARENT,
+                    )
+                },
+                modifier = Modifier.fillMaxSize(),
+            )
+            // Embed HTML5 fullscreen (Clappr) renders into this container.
+            AndroidView(
+                factory = { webPlayer.customViewContainer },
+                modifier = Modifier.fillMaxSize(),
+            )
+            if (isNative) {
+                // Service binding still connecting — brief black surface.
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    LinearProgressIndicator(Modifier.width(120.dp))
+                }
+            }
+        }
 
-        // Top overlay: back button + title + Change Stream.
+        // Top overlay: back button + title + PiP (native) + Change Stream.
         Row(
             modifier = Modifier
                 .align(Alignment.TopStart)
@@ -293,6 +413,15 @@ private fun PlayerArea(
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f),
             )
+            if (isNative) {
+                IconButton(onClick = onEnterPip) {
+                    Icon(
+                        Icons.Filled.PictureInPictureAlt,
+                        contentDescription = "Picture-in-picture",
+                        tint = Color.White,
+                    )
+                }
+            }
             IconButton(onClick = onToggleChat) {
                 Icon(
                     Icons.Filled.Chat,

@@ -37,7 +37,10 @@ class ChatConnectionTest {
 
     // -- harness -----------------------------------------------------------------
 
-    private class Harness(lastUuid: () -> String? = { null }) {
+    private class Harness(
+        lastUuid: () -> String? = { null },
+        sessionId: () -> String? = { null },
+    ) {
         val requests = mutableListOf<Request>()
         val sockets = mutableListOf<FakeWebSocket>()
         var uuidReads = 0
@@ -47,6 +50,7 @@ class ChatConnectionTest {
             frameParser = ChatFrameParser(Json { ignoreUnknownKeys = true }),
             streamId = 42,
             lastUuidProvider = { uuidReads++; lastUuid() },
+            sessionIdProvider = sessionId,
             openSocket = { request, listener ->
                 FakeWebSocket().also { ws ->
                     ws.listener = listener
@@ -105,7 +109,7 @@ class ChatConnectionTest {
     @Test
     fun `abrupt close reconnects with channel and the freshest reconnect uuid`() = runTest {
         var uuid: String? = null
-        val h = Harness { uuid }
+        val h = Harness(lastUuid = { uuid })
 
         h.connection.state.test {
             assertEquals(ChatConnectionState.Idle, awaitItem())
@@ -142,7 +146,7 @@ class ChatConnectionTest {
 
     @Test
     fun `first connection carries channel but no reconnect param when no history`() = runTest {
-        val h = Harness { null }
+        val h = Harness(lastUuid = { null })
         eagerRun(h)
 
         assertEquals(1, h.sockets.size)
@@ -176,6 +180,27 @@ class ChatConnectionTest {
         runCurrent()
         assertEquals(1, h.sockets.size, "no reconnect after user disconnect")
         assertFalse(h.connection.send("late"), "sends are gated off after disconnect")
+    }
+
+    // -- Phase 7 chat identity ----------------------------------------------------
+
+    @Test
+    fun `session is announced as session_id right after open`() = runTest {
+        val h = Harness(sessionId = { "sess-9" })
+        eagerRun(h)
+
+        assertFalse(h.sockets[0].sent.contains("""{"session_id":"sess-9"}"""),
+            "no identity before the socket opens")
+        h.sockets[0].open()
+        assertEquals(listOf("""{"session_id":"sess-9"}"""), h.sockets[0].sent)
+    }
+
+    @Test
+    fun `guest connections announce nothing`() = runTest {
+        val h = Harness() // no session
+        eagerRun(h)
+        h.sockets[0].open()
+        assertTrue(h.sockets[0].sent.isEmpty())
     }
 
     // -- outbound ------------------------------------------------------------------

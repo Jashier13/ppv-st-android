@@ -13,6 +13,8 @@ import retrofit2.Retrofit
 import st.ppvs.android.data.api.StreamsApi
 import st.ppvs.android.data.api.UserApi
 import st.ppvs.android.data.api.VodApi
+import st.ppvs.android.data.auth.AuthInterceptor
+import st.ppvs.android.data.auth.SessionStore
 import st.ppvs.android.data.failover.DomainFailoverInterceptor
 import st.ppvs.android.data.failover.MirrorDirectory
 import java.util.concurrent.TimeUnit
@@ -45,10 +47,16 @@ object NetworkModule {
 
     @Provides
     @Singleton
-    fun provideOkHttp(directory: MirrorDirectory): OkHttpClient = OkHttpClient.Builder()
+    fun provideOkHttp(
+        directory: MirrorDirectory,
+        sessionStore: SessionStore,
+    ): OkHttpClient = OkHttpClient.Builder()
         .connectTimeout(10, TimeUnit.SECONDS)
         .readTimeout(20, TimeUnit.SECONDS)
         .addInterceptor(DomainFailoverInterceptor(hostsProvider = directory::apiHosts))
+        // Phase 7: attach the `Auth` session header when logged in (the
+        // site's own mechanism). Innermost so failover retries keep it.
+        .addInterceptor(AuthInterceptor(sessionStore))
         .addInterceptor(
             HttpLoggingInterceptor().apply {
                 level = HttpLoggingInterceptor.Level.BASIC

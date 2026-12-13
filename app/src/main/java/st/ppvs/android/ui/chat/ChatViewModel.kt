@@ -8,6 +8,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import st.ppvs.android.data.auth.SessionStore
 import st.ppvs.android.data.repo.ChatRepository
 import st.ppvs.android.data.repo.toEntity
 import st.ppvs.android.data.ws.ChatSocket
@@ -45,6 +46,7 @@ data class ChatUiState(
 class ChatViewModel @Inject constructor(
     private val chatSocket: ChatSocket,
     private val chatRepository: ChatRepository,
+    private val sessionStore: SessionStore,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(ChatUiState())
@@ -57,8 +59,15 @@ class ChatViewModel @Inject constructor(
         if (_uiState.value.streamId == streamId && connection != null) return
         connection?.disconnect()
 
-        _uiState.value = ChatUiState(streamId = streamId)
-        val connection = chatSocket.connect(streamId) { chatRepository.lastUuid(streamId) }
+        // Phase 7: a logged-in viewer has no guest join gate — the session
+        // (sent to the socket as session_id) is the identity.
+        val signedIn = sessionStore.currentSession() != null
+        _uiState.value = ChatUiState(streamId = streamId, joined = signedIn)
+        val connection = chatSocket.connect(
+            streamId = streamId,
+            lastUuidProvider = { chatRepository.lastUuid(streamId) },
+            sessionIdProvider = sessionStore::currentSession,
+        )
         this.connection = connection
 
         viewModelScope.launch {

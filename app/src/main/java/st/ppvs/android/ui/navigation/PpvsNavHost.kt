@@ -26,12 +26,18 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import st.ppvs.android.ui.about.AboutScreen
+import st.ppvs.android.ui.account.AccountScreen
+import st.ppvs.android.ui.auth.AuthMode
+import st.ppvs.android.ui.auth.AuthScreen
+import st.ppvs.android.ui.blocks.BlocksScreen
 import st.ppvs.android.ui.home.HomeScreen
+import st.ppvs.android.ui.messages.MessagesScreen
 import st.ppvs.android.ui.multiview.MultiviewScreen
 import st.ppvs.android.ui.player.StreamPlayerScreen
 import st.ppvs.android.ui.request.RequestScreen
 import st.ppvs.android.ui.settings.SettingsScreen
 import st.ppvs.android.ui.streams.StreamsScreen
+import st.ppvs.android.ui.vip.VipScreen
 import st.ppvs.android.ui.vod.VodScreen
 
 /** Routes for the single-activity navigation shell. Player fills in Phase 3. */
@@ -45,7 +51,16 @@ object Routes {
     const val REQUEST = "request"
     const val ABOUT = "about"
 
+    // Phase 7 — auth & account
+    const val AUTH = "auth/{mode}"
+    const val ACCOUNT = "account"
+    const val MESSAGES = "messages/{userId}"
+    const val BLOCKS = "blocks"
+    const val VIP = "vip"
+
     fun player(streamId: String) = "player/$streamId"
+    fun auth(mode: AuthMode) = "auth/${mode.name.lowercase()}"
+    fun messages(userId: Long) = "messages/$userId"
 }
 
 private val bottomTabs = listOf(
@@ -133,7 +148,49 @@ fun PpvsNavHost() {
             }
             composable(Routes.VOD) { VodScreen() }
             composable(Routes.SETTINGS) {
-                SettingsScreen(onAboutClick = { navController.navigate(Routes.ABOUT) })
+                SettingsScreen(
+                    onAboutClick = { navController.navigate(Routes.ABOUT) },
+                    onAccountClick = { navController.navigate(Routes.ACCOUNT) },
+                    onSignInClick = { navController.navigate(Routes.auth(AuthMode.LOGIN)) },
+                )
+            }
+            composable(
+                route = Routes.AUTH,
+                arguments = listOf(navArgument("mode") { type = NavType.StringType }),
+            ) { entry ->
+                val mode = AuthMode.entries.firstOrNull {
+                    it.name.equals(entry.arguments?.getString("mode"), ignoreCase = true)
+                } ?: AuthMode.LOGIN
+                AuthScreen(
+                    mode = mode,
+                    onBack = { navController.popBackStack() },
+                    onSignedIn = { navController.popBackStack() },
+                )
+            }
+            composable(Routes.ACCOUNT) {
+                AccountScreen(
+                    onBack = { navController.popBackStack() },
+                    onMessagesClick = { userId ->
+                        navController.navigate(Routes.messages(userId))
+                    },
+                    onBlocksClick = { navController.navigate(Routes.BLOCKS) },
+                    onVipClick = { navController.navigate(Routes.VIP) },
+                )
+            }
+            composable(
+                route = Routes.MESSAGES,
+                arguments = listOf(navArgument("userId") { type = NavType.LongType }),
+            ) { entry ->
+                MessagesScreen(
+                    userId = entry.arguments?.getLong("userId") ?: 0L,
+                    onBack = { navController.popBackStack() },
+                )
+            }
+            composable(Routes.BLOCKS) {
+                BlocksScreen(onBack = { navController.popBackStack() })
+            }
+            composable(Routes.VIP) {
+                VipScreen(onBack = { navController.popBackStack() })
             }
             composable(
                 route = Routes.PLAYER,

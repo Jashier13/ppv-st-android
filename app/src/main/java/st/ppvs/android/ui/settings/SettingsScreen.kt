@@ -42,10 +42,13 @@ import st.ppvs.android.data.repo.ThemeMode
 @Composable
 fun SettingsScreen(
     onAboutClick: () -> Unit = {},
+    onAccountClick: () -> Unit = {},
+    onSignInClick: () -> Unit = {},
     modifier: Modifier = Modifier,
     viewModel: SettingsViewModel = hiltViewModel(),
 ) {
     val themeMode by viewModel.themeMode.collectAsStateWithLifecycle()
+    val accountUser by viewModel.accountUser.collectAsStateWithLifecycle()
     val adBlockEnabled by viewModel.adBlockEnabled.collectAsStateWithLifecycle()
     val analyticsEnabled by viewModel.analyticsEnabled.collectAsStateWithLifecycle()
     val iptvExport by viewModel.iptvExport.collectAsStateWithLifecycle()
@@ -62,6 +65,38 @@ fun SettingsScreen(
                 .padding(padding)
                 .verticalScroll(rememberScrollState()),
         ) {
+            // -- Phase 7: account ---------------------------------------------
+            Text(
+                "Account",
+                style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier.padding(start = 16.dp, top = 16.dp, bottom = 8.dp),
+            )
+            val user = accountUser
+            if (user != null) {
+                TextButton(
+                    onClick = onAccountClick,
+                    modifier = Modifier.padding(start = 4.dp),
+                ) {
+                    Text(
+                        "Signed in as ${user.username ?: "#${user.id}"}" +
+                            (if (user.vip) "  ·  VIP" else ""),
+                    )
+                }
+            } else {
+                Text(
+                    "Sign in for chat identity, DMs, blocks and VIP settings.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 16.dp),
+                )
+                TextButton(
+                    onClick = onSignInClick,
+                    modifier = Modifier.padding(start = 4.dp),
+                ) {
+                    Text("Sign in / register")
+                }
+            }
+
             Text(
                 "Appearance",
                 style = MaterialTheme.typography.titleMedium,

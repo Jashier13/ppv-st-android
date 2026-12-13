@@ -1,13 +1,27 @@
 package st.ppvs.android
 
+import android.Manifest
+import android.app.PictureInPictureParams
+import android.content.pm.PackageManager
+import android.os.Build
 import android.os.Bundle
+import android.util.Log
+import android.util.Rational
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dagger.hilt.android.AndroidEntryPoint
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
+import st.ppvs.android.data.repo.AuthRepository
+import st.ppvs.android.data.repo.OAuthCallbackParams
 import st.ppvs.android.data.repo.ThemeMode
+import st.ppvs.android.player.NativePlaybackGate
 import st.ppvs.android.ui.navigation.PpvsNavHost
 import st.ppvs.android.ui.theme.PpvsTheme
 import javax.inject.Inject
@@ -22,6 +36,15 @@ class MainActivity : ComponentActivity() {
 
     @Inject lateinit var settingsRepository: st.ppvs.android.data.repo.SettingsRepository
 
+    @Inject lateinit var authRepository: AuthRepository
+
+    /** Phase 8: true while native (Media3) playback is on screen. */
+    @Inject lateinit var nativePlaybackGate: NativePlaybackGate
+
+    /** Phase 8: background-audio notification permission (API 33+). */
+    private val notificationPermissionLauncher =
+        registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         // Phase 6: system-faithful splash (androidx core-splashscreen). The
         // manifest theme is Theme.Ppvs.Splash; this hands over to the real
@@ -29,12 +52,65 @@ class MainActivity : ComponentActivity() {
         installSplashScreen()
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
+        handleOAuthCallback(intent)
+        // Phase 8: the playback service posts a media notification; ask for
+        // the notification permission once (API 33+). Playback works without
+        // it — the notification is the background-audio control surface.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) !=
+            PackageManager.PERMISSION_GRANTED
+        ) {
+            notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
         setContent {
             val themeMode = settingsRepository.themeMode
                 .collectAsStateWithLifecycle(initialValue = ThemeMode.SYSTEM).value
             PpvsTheme(themeMode = themeMode) {
                 PpvsNavHost()
             }
+        }
+    }
+
+    override fun onNewIntent(intent: android.content.Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handleOAuthCallback(intent)
+    }
+
+    /**
+     * Phase 8 PiP: home button while native playback is active drops the
+     * player into a PiP window instead of a plain background stop (the
+     * session service keeps audio running either way; PiP keeps video).
+     * `enterPictureInPictureMode` returns false when unsupported — the
+     * manifest's `supportsPictureInPicture` is the real gate (API 37 removed
+     * `pictureInPictureModeSupported`).
+     */
+    override fun onUserLeaveHint() {
+        super.onUserLeaveHint()
+        if (nativePlaybackGate.active) {
+            enterPictureInPictureMode(
+                PictureInPictureParams.Builder()
+                    .setAspectRatio(Rational(16, 9))
+                    .build(),
+            )
+        }
+    }
+
+    /**
+     * Phase 7 OAuth: the provider redirects to the site's callback
+     * (`https://oauth.ppvservices.st/auth/callback`, declared as an App Link
+     * in the manifest, with `ppvs://auth/callback` as custom-scheme fallback).
+     * Landing here completes the exchange; the session flows into the UI via
+     * [AuthRepository]'s state, so no navigation is needed.
+     */
+    private fun handleOAuthCallback(intent: android.content.Intent) {
+        val data = intent.data ?: return
+        if (AuthRepository.parseCallback(data) is OAuthCallbackParams.Malformed) {
+            return
+        }
+        CoroutineScope(Dispatchers.Main.immediate + SupervisorJob()).launch {
+            runCatching { authRepository.completeOAuth(data) }
+                .onFailure { Log.w("Auth", "OAuth callback failed", it) }
         }
     }
 }

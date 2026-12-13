@@ -39,13 +39,21 @@ class ChatSocket @Inject constructor(
 ) {
     /** [lastUuidProvider] feeds the `reconnect={lastMessageUuid}` resume param;
      * it is re-read on every (re)connect so replayed history is never re-fetched
-     * from scratch. */
-    fun connect(streamId: Long, lastUuidProvider: suspend () -> String?): ChatConnection =
+     * from scratch. [sessionIdProvider] feeds the Phase-7 chat identity: the
+     * site sends `{"session_id":<session>}` right after connecting (verified
+     * in its JS bundle), which is what makes chat messages carry the
+     * account's username/colors instead of a guest identity. */
+    fun connect(
+        streamId: Long,
+        lastUuidProvider: suspend () -> String?,
+        sessionIdProvider: () -> String? = { null },
+    ): ChatConnection =
         ChatConnection(
             json = json,
             frameParser = ChatFrameParser(json),
             streamId = streamId,
             lastUuidProvider = lastUuidProvider,
+            sessionIdProvider = sessionIdProvider,
             openSocket = { request, listener -> client.newWebSocket(request, listener) },
         )
 }
@@ -75,6 +83,7 @@ class ChatConnection internal constructor(
     private val frameParser: ChatFrameParser,
     private val streamId: Long,
     private val lastUuidProvider: suspend () -> String?,
+    private val sessionIdProvider: () -> String? = { null },
     private val openSocket: (Request, WebSocketListener) -> WebSocket,
     private val backoffBaseMs: Long = 1_000,
 ) {
@@ -128,6 +137,13 @@ class ChatConnection internal constructor(
             override fun onOpen(webSocket: WebSocket, response: okhttp3.Response) {
                 socket = webSocket
                 open = true
+                // Phase 7 chat identity: announce the session the same way the
+                // site's client does. Re-sent on every generation so a reconnect
+                // after login (or logout) re-identifies correctly.
+                sessionIdProvider()?.let { session ->
+                    val payload = buildJsonObject { put("session_id", session) }
+                    webSocket.send(payload.toString())
+                }
                 _state.value = ChatConnectionState.Open(currentAttempt())
             }
 

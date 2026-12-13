@@ -17,8 +17,9 @@ sealed interface PlayerSource {
 
     /**
      * Direct HLS playlist (`sources[].type == "m3u8"` / the `m3u8` field).
-     * Phase 8 activates the Media3Player for this variant; the WebView
-     * player renders it as a fallback until then.
+     * Phase 8: the screen plays this with the native Media3Player (service
+     * backing → PiP + background audio); the WebView player remains the
+     * fallback for [Iframe] sources.
      */
     data class Hls(override val url: String, override val label: String? = null) : PlayerSource
 }

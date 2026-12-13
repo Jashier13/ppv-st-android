@@ -12,6 +12,7 @@ import st.ppvs.android.data.repo.StreamsRepository
 import st.ppvs.android.domain.Stream
 import st.ppvs.android.domain.StreamDetail
 import st.ppvs.android.domain.Substream
+import st.ppvs.android.player.NativePlaybackGate
 import st.ppvs.android.player.PlayerSource
 import st.ppvs.android.player.PlayerSourceResolver
 import javax.inject.Inject
@@ -48,6 +49,8 @@ class PlayerViewModel @Inject constructor(
     private val repository: StreamsRepository,
     /** Ad-blocking engine (Phase 4) attached to the player by the screen. */
     val adFilter: AdFilterEngine,
+    /** Phase 8: app-scoped flag read by MainActivity's auto-PiP on home. */
+    val nativePlaybackGate: NativePlaybackGate,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(PlayerUiState())
