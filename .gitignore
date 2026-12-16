@@ -9,3 +9,8 @@ captures/
 .cxx
 .kotlin/
 qa-output/
+
+# Release signing (never commit the keystore or its credentials)
+*.jks
+*.keystore
+keystore.properties

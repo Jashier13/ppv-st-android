@@ -27,6 +27,10 @@ Requires JDK 17+ and the Android SDK (path in `local.properties`, not committed)
 ./gradlew connectedDebugAndroidTest  # instrumented tests (device/emulator)
 ```
 
+## Release signing
+
+Release builds sign from `PPVS_STORE_FILE` / `PPVS_STORE_PASSWORD` / `PPVS_KEY_ALIAS` / `PPVS_KEY_PASSWORD`, read from the environment or a gitignored `keystore.properties` at the repo root. With neither present, `assembleRelease` stays unsigned (fresh clones and CI are unaffected). The keystore itself (`ppv-st.jks`, alias `ppvs`, RSA 2048, valid to ~2056) is gitignored — **back it up**; losing it means no more updates under this identity.
+
 ## Notes
 
 - `app/google-services.json` is a documented **placeholder** — swap in a real Firebase config to activate Crashlytics, then flip the mapping/symbol upload flags in `app/build.gradle.kts`.

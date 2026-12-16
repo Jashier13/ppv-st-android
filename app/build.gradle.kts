@@ -35,10 +35,34 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
+    // Release signing — reads PPVS_* from the environment or from a gitignored
+    // keystore.properties at the repo root. When neither is present the release
+    // build stays unsigned, so fresh clones and CI never break.
+    val keystoreProps: Map<String, String> = rootProject.file("keystore.properties")
+        .takeIf { it.exists() }
+        ?.readLines()
+        ?.mapNotNull { line ->
+            val i = line.indexOf('=')
+            if (i > 0) line.substring(0, i).trim() to line.substring(i + 1).trim() else null
+        }?.toMap().orEmpty()
+    fun ppvProp(key: String): String? = System.getenv(key) ?: keystoreProps[key]
+    val ppvStoreFile = ppvProp("PPVS_STORE_FILE")
+    if (ppvStoreFile != null) {
+        signingConfigs {
+            create("release") {
+                storeFile = rootProject.file(ppvStoreFile)
+                storePassword = ppvProp("PPVS_STORE_PASSWORD")
+                keyAlias = ppvProp("PPVS_KEY_ALIAS")
+                keyPassword = ppvProp("PPVS_KEY_PASSWORD")
+            }
+        }
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = true
             isShrinkResources = true
+            signingConfigs.findByName("release")?.let { signingConfig = it }
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro",
