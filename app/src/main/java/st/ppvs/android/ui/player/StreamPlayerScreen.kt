@@ -168,6 +168,12 @@ fun StreamPlayerScreen(
     var showChat by remember { mutableStateOf(false) }
     LaunchedEffect(streamId) { chatViewModel.start(streamId) }
 
+    // Kick off the detail fetch on entry. The source-load effect below only
+    // fires once state.source resolves, and nothing else populates it — without
+    // this the screen would sit on the null-source error state forever (and
+    // Retry would re-request streamId 0).
+    LaunchedEffect(streamId) { viewModel.load(streamId) }
+
     // Keep the screen on while the player is open.
     DisposableEffect(Unit) {
         view.keepScreenOn = true

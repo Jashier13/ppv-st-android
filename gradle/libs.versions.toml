@@ -101,6 +101,7 @@ androidx-browser = { group = "androidx.browser", name = "browser", version.ref =
 # (de.citexnode:turnstile — DialogFragment-based challenge sheet).
 androidx-fragment-ktx = { group = "androidx.fragment", name = "fragment-ktx", version.ref = "fragment" }
 androidx-test-core = { group = "androidx.test", name = "core", version.ref = "androidxTestCore" }
+androidx-test-rules = { group = "androidx.test", name = "rules", version.ref = "androidxTestCore" }
 androidx-compose-ui-test-junit4 = { group = "androidx.compose.ui", name = "ui-test-junit4" }
 
 # Edsuns/AdblockAndroid (via JitPack) — wired in Phase 4
@@ -109,8 +110,11 @@ adblock-client = { group = "com.github.Edsuns.AdblockAndroid", name = "adblock-c
 # The ad-filter lib pulls work-runtime-ktx at runtime scope only; declared here
 # because PpvsApplication + the Robolectric tests initialise WorkManager
 # defensively (the engine's FilterViewModel calls WorkManager.getInstance).
-# Pinned to the library's own transitive version to avoid drift.
-androidx-work-runtime-ktx = { group = "androidx.work", name = "work-runtime-ktx", version = "2.4.0" }
+# Must be >= 2.7.0: 2.4.0's ForceStopRunnable builds a broadcast PendingIntent
+# without FLAG_IMMUTABLE, which throws IllegalArgumentException on API 31+
+# (targetSdk 36) and crash-loops the app at startup. Gradle highest-version
+# wins overrides the library's transitive 2.4.0; the API is backward compatible.
+androidx-work-runtime-ktx = { group = "androidx.work", name = "work-runtime-ktx", version = "2.12.0" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }

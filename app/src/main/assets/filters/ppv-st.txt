@@ -20,6 +20,11 @@
 ||clickaine.com^$third-party
 ||adsterratech.com^$third-party
 
+! Click-catching ad overlay (transparent <a> covering the whole embed,
+! z-index max — swallows tap-to-play so the stream never starts and the
+! ad navigates the player WebView). Hide it wherever it appears.
+###dontfoid
+
 ! Template for rotating embed hosts — extend as observed (ABP syntax):
 ! ||<embed-host>^$third-party
 ! <embed-host>##.ad-container
