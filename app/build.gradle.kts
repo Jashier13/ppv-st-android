@@ -25,12 +25,28 @@ android {
     compileSdk = 37
     compileSdkMinor = 2
 
+    // Optional GitHub token for the in-app update check. The release repo is
+    // public so none is required; set PPVS_GITHUB_TOKEN (env or the gitignored
+    // keystore.properties) if the repo ever goes private. Exposed as
+    // BuildConfig.GITHUB_TOKEN and attached to the GitHub client when present.
+    val githubToken = System.getenv("PPVS_GITHUB_TOKEN")
+        ?: rootProject.file("keystore.properties").takeIf { it.exists() }
+            ?.readLines()
+            ?.mapNotNull { line ->
+                val i = line.indexOf('=')
+                if (i > 0) line.substring(0, i).trim() to line.substring(i + 1).trim() else null
+            }?.toMap()?.get("PPVS_GITHUB_TOKEN")
+        ?: ""
+
     defaultConfig {
         applicationId = "st.ppvs.android"
         minSdk = 26
         targetSdk = 36
         versionCode = 2
         versionName = "1.0.0"
+
+        // In-app update check reads this (see di/UpdateModule). Empty by default.
+        buildConfigField("String", "GITHUB_TOKEN", "\"$githubToken\"")
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -87,6 +103,8 @@ android {
 
     buildFeatures {
         compose = true
+        // BuildConfig.GITHUB_TOKEN for the update check (di/UpdateModule).
+        buildConfig = true
     }
 
     testOptions {

@@ -37,6 +37,7 @@ import st.ppvs.android.ui.player.StreamPlayerScreen
 import st.ppvs.android.ui.request.RequestScreen
 import st.ppvs.android.ui.settings.SettingsScreen
 import st.ppvs.android.ui.streams.StreamsScreen
+import st.ppvs.android.ui.update.UpdatePrompt
 import st.ppvs.android.ui.vip.VipScreen
 import st.ppvs.android.ui.vod.VodScreen
 
@@ -212,5 +213,9 @@ fun PpvsNavHost() {
                 AboutScreen(onBack = { navController.popBackStack() })
             }
         }
+
+        // Startup auto-check: one GitHub release check per launch; shows a
+        // dialog offering to install when a newer build exists (silent otherwise).
+        UpdatePrompt()
     }
 }

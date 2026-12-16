@@ -19,15 +19,21 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Button
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import st.ppvs.android.ui.update.UpdateViewModel
 
 /**
  * About & licenses screen (Phase 6). Lists the third-party components with
@@ -74,6 +80,10 @@ fun AboutScreen(
         context.packageManager.getPackageInfo(context.packageName, 0).versionName
     }.getOrNull() ?: "0.1.0"
 
+    // In-app updates: detect + install newer builds from GitHub Releases.
+    val updateViewModel: UpdateViewModel = hiltViewModel()
+    val updateState by updateViewModel.state.collectAsStateWithLifecycle()
+
     Scaffold(
         modifier = modifier,
         topBar = {
@@ -112,6 +122,52 @@ fun AboutScreen(
             }) {
                 Icon(Icons.Filled.OpenInNew, contentDescription = null)
                 Text("Open ppv.st")
+            }
+
+            // App update — detect + apply newer builds released on GitHub.
+            Text("App update", style = MaterialTheme.typography.titleMedium)
+            when (val s = updateState) {
+                UpdateViewModel.State.UpToDate -> Text(
+                    "You're running the latest version.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                is UpdateViewModel.State.Available -> Column(
+                    Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    Text(
+                        "Version ${s.info.latestVersion} is available on GitHub.",
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                    Button(onClick = updateViewModel::install) { Text("Download & install") }
+                }
+                is UpdateViewModel.State.Downloading -> Column(
+                    Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    LinearProgressIndicator(
+                        progress = { s.progress },
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Text(
+                        "Downloading… ${(s.progress * 100).toInt()}%",
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                }
+                UpdateViewModel.State.Installing -> Text(
+                    "Opening installer…",
+                    style = MaterialTheme.typography.bodySmall,
+                )
+                is UpdateViewModel.State.Error -> Text(
+                    s.message,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error,
+                )
+                else -> {}
+            }
+            OutlinedButton(onClick = updateViewModel::check) {
+                Text("Check for updates")
             }
 
             HorizontalDivider(Modifier.padding(vertical = 8.dp))

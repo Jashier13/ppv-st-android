@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  FileProvider paths for in-app APK updates. The downloaded release APK lives
+  in the app-owned external files dir under "updates/" (see ApkInstaller),
+  which is exposed to the system installer via the <package>.fileprovider
+  authority declared in AndroidManifest.xml.
+-->
+<paths>
+    <external-files-path
+        name="updates"
+        path="updates/" />
+</paths>
