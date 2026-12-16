@@ -28,7 +28,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Chat
+import androidx.compose.material.icons.filled.Fullscreen
+import androidx.compose.material.icons.filled.FullscreenExit
 import androidx.compose.material.icons.filled.PictureInPictureAlt
+import androidx.compose.material.icons.filled.RemoveRedEye
 import androidx.compose.material.icons.filled.SwapHoriz
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -149,6 +152,7 @@ fun StreamPlayerScreen(
 
     var loadFailure by remember { mutableStateOf<String?>(null) }
     var showSwitcher by remember { mutableStateOf(false) }
+    var fullscreen by remember { mutableStateOf(false) }
     val sheetState = rememberModalBottomSheetState()
 
     // PiP entry (manual button + MainActivity.onUserLeaveHint via the gate).
@@ -261,12 +265,14 @@ fun StreamPlayerScreen(
                 media3Player = media3Player,
                 isNative = isNative,
                 isLandscape = isLandscape,
+                fullscreen = fullscreen,
                 state = state,
                 chatViewModel = chatViewModel,
                 showChat = showChat,
                 onToggleChat = { showChat = !showChat },
                 onBack = onBack,
                 onChangeStream = { showSwitcher = true },
+                onToggleFullscreen = { fullscreen = !fullscreen },
                 onEnterPip = enterPip,
                 now = now,
             )
@@ -346,16 +352,21 @@ private fun PlayerArea(
     media3Player: Media3Player?,
     isNative: Boolean,
     isLandscape: Boolean,
+    fullscreen: Boolean,
     state: PlayerUiState,
     chatViewModel: ChatViewModel,
     showChat: Boolean,
     onToggleChat: () -> Unit,
     onBack: () -> Unit,
     onChangeStream: () -> Unit,
+    onToggleFullscreen: () -> Unit,
     onEnterPip: () -> Unit,
     now: Long,
 ) {
-    val playerModifier = if (isLandscape) {
+    // Fullscreen (or landscape) gives the player the whole screen; portrait
+    // otherwise keeps the 16:9 player above the info card / chat.
+    val fillScreen = isLandscape || fullscreen
+    val playerModifier = if (fillScreen) {
         Modifier.fillMaxSize()
     } else {
         Modifier
@@ -448,6 +459,13 @@ private fun PlayerArea(
                     )
                 }
             }
+            IconButton(onClick = onToggleFullscreen) {
+                Icon(
+                    if (fullscreen) Icons.Filled.FullscreenExit else Icons.Filled.Fullscreen,
+                    contentDescription = if (fullscreen) "Exit fullscreen" else "Fullscreen",
+                    tint = Color.White,
+                )
+            }
         }
 
         // Landscape: info collapses to a bottom overlay bar.
@@ -464,7 +482,8 @@ private fun PlayerArea(
         }
 
         // Portrait: chat panel under the player when toggled, else the info card.
-        if (!isLandscape) {
+        // Fullscreen hides both so the player owns the whole screen.
+        if (!isLandscape && !fullscreen) {
             if (showChat) {
                 Box(
                     Modifier
@@ -599,11 +618,11 @@ private fun InfoChips(
         }
         state.viewers?.let { viewers ->
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(
-                    Modifier
-                        .size(8.dp)
-                        .clip(RoundedCornerShape(4.dp))
-                        .background(Color(0xFFE5484D)),
+                Icon(
+                    Icons.Filled.RemoveRedEye,
+                    contentDescription = "${formatViewers(viewers)} watching",
+                    tint = onSurface,
+                    modifier = Modifier.size(14.dp),
                 )
                 Spacer(Modifier.width(4.dp))
                 Text(

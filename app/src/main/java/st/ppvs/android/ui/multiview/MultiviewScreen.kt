@@ -202,6 +202,7 @@ private fun MultiviewPane(
     }
     val source = stream?.let { PlayerSourceResolver.resolve(it) }
     var failure by remember { mutableStateOf<String?>(null) }
+    var autoRetried by remember { mutableStateOf(false) }
 
     DisposableEffect(Unit) {
         onDispose { player.release() }
@@ -214,7 +215,21 @@ private fun MultiviewPane(
         player.sslPolicy = EmbedSslPolicy(knownHosts = setOfNotNull(hostOf(current.url)))
         player.onSourceFailed = { failure = it }
         failure = null
+        autoRetried = false
         player.load(current)
+    }
+
+    // Transient first-play failures (observed post-offline: a stale HLS
+    // manifest load error) self-heal with one automatic retry before the
+    // manual Retry panel is ever shown.
+    LaunchedEffect(failure) {
+        val current = source ?: return@LaunchedEffect
+        if (failure != null && !autoRetried) {
+            autoRetried = true
+            kotlinx.coroutines.delay(1_500)
+            failure = null
+            player.load(current)
+        }
     }
 
     Box(

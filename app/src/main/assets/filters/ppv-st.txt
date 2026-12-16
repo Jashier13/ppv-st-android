@@ -20,6 +20,14 @@
 ||clickaine.com^$third-party
 ||adsterratech.com^$third-party
 
+! Ad/tracker sub-resources observed raising SSL errors inside the embed
+! (qa-07: "SSL certificate rejected for usrpubtrk.com"). Blocking them here
+! stops the request before it can fail TLS; the player's main-frame-only SSL
+! fail-soft (WebViewPlayer.onReceivedSslError) is the backstop for the rest.
+||usrpubtrk.com^$third-party
+||pubtrk.com^$third-party
+||trackmsg.com^$third-party
+
 ! Click-catching ad overlay (transparent <a> covering the whole embed,
 ! z-index max — swallows tap-to-play so the stream never starts and the
 ! ad navigates the player WebView). Hide it wherever it appears.

@@ -203,10 +203,23 @@ class WebViewPlayer(
                 val host = runCatching { java.net.URI(error.url).host }.getOrNull()
                 if (sslPolicy.shouldProceed(host)) {
                     handler.proceed()
-                } else {
-                    // Fail soft: cancel and let the UI offer a retry.
-                    handler.cancel()
+                    return
+                }
+                // Only the MAIN FRAME failing SSL is a player-killing error worth
+                // surfacing (the embed document itself). Third-party ad/tracker
+                // sub-resources (observed: usrpubtrk.com) also raise SSL errors,
+                // but dropping one just skips that ad — it must NOT pop the
+                // retry panel over a otherwise-playing stream. Main-frame == the
+                // host of the document we loaded (off-host navigations are already
+                // blocked by shouldOverrideUrlLoading, so this comparison holds).
+                val docHost = currentDocumentUrl
+                    ?.let { runCatching { java.net.URI(it).host }.getOrNull() }
+                val isMainFrame = host != null && host == docHost
+                handler.cancel()
+                if (isMainFrame) {
                     onSourceFailed?.invoke("SSL certificate rejected for $host")
+                } else {
+                    Log.d(TAG, "ignoring sub-resource SSL error for $host (keeping playback)")
                 }
             }
         }

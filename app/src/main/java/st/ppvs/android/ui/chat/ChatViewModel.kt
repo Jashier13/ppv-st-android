@@ -37,6 +37,8 @@ data class ChatUiState(
     val warningDismissed: Boolean = false,
     /** Option the local user voted for (prevents double votes while syncing). */
     val myVote: Long? = null,
+    /** Set when a send could not be handed to an open socket; shown inline. */
+    val sendError: String? = null,
 ) {
     val canSend: Boolean get() = joined && connection.isOpen
     val reconnecting: Boolean get() = connection is ChatConnectionState.Connecting && connection.attempt > 1
@@ -53,6 +55,15 @@ class ChatViewModel @Inject constructor(
     val uiState: StateFlow<ChatUiState> = _uiState.asStateFlow()
 
     private var connection: st.ppvs.android.data.ws.ChatConnection? = null
+
+    /**
+     * Text of messages we have just sent locally, with their send time. The
+     * site does not echo guest messages (E2ESmokeTest: the socket's SYSTEM
+     * frame says "Please login to interact with other viewers"), so the sender's
+     * own message is rendered optimistically; this registry lets [onEvent] drop
+     * the server's echo of a logged-in send so it still renders exactly once.
+     */
+    private val pendingEcho = mutableListOf<Pair<String, Long>>()
 
     /** Bind the chat to [streamId]: loads Room history, connects the socket. */
     fun start(streamId: Long) {
@@ -88,9 +99,18 @@ class ChatViewModel @Inject constructor(
         viewModelScope.launch {
             when (event) {
                 is ChatEvent.Message -> {
-                    // Persist first: Room is the render source (and lastUuid
-                    // resume depends on it), so nothing observed is lost.
-                    chatRepository.append(listOf(event.message.toEntity(streamId)))
+                    // Drop the server's echo of a message we just sent locally so
+                    // it renders once (guests are never echoed; logged-in sends
+                    // are). Match on text within a short window.
+                    val now = System.currentTimeMillis()
+                    val isEcho = pendingEcho.removeAll { (text, ts) ->
+                        now - ts < ECHO_DEDUP_WINDOW_MS && text == event.message.text
+                    }
+                    if (!isEcho) {
+                        // Persist first: Room is the render source (and lastUuid
+                        // resume depends on it), so nothing observed is lost.
+                        chatRepository.append(listOf(event.message.toEntity(streamId)))
+                    }
                 }
 
                 is ChatEvent.ViewerCount ->
@@ -124,8 +144,35 @@ class ChatViewModel @Inject constructor(
 
     fun dismissWarning() = _uiState.update { it.copy(warningDismissed = true) }
 
-    /** `{"message":"<text>"}` — false when the socket is not open. */
-    fun send(text: String): Boolean = connection?.send(text) == true
+    /**
+     * `{"message":"<text>"}` — false when the socket is not open. On success the
+     * message is also appended locally: the site does not echo guest messages,
+     * so without this the sender's own message would vanish with no feedback.
+     */
+    fun send(text: String): Boolean {
+        val trimmed = text.trim()
+        if (trimmed.isEmpty()) return false
+        val sent = connection?.send(trimmed) == true
+        if (sent) {
+            val now = System.currentTimeMillis()
+            pendingEcho += trimmed to now
+            val local = ChatMessage(
+                uuid = "local-$now-${trimmed.hashCode()}",
+                username = "You",
+                text = trimmed,
+                timestamp = now,
+            )
+            viewModelScope.launch {
+                chatRepository.append(listOf(local.toEntity(_uiState.value.streamId)))
+            }
+            _uiState.update { it.copy(sendError = null) }
+        } else {
+            _uiState.update { it.copy(sendError = "Not connected — message not sent") }
+        }
+        return sent
+    }
+
+    fun dismissSendError() = _uiState.update { it.copy(sendError = null) }
 
     /** `{"vote":{"poll":id,"option":id}}` + optimistic local count. */
     fun vote(pollId: Long, optionId: Long): Boolean {
@@ -148,5 +195,10 @@ class ChatViewModel @Inject constructor(
     override fun onCleared() {
         connection?.disconnect()
         super.onCleared()
+    }
+
+    companion object {
+        /** A server message matching a local send within this window is its echo. */
+        private const val ECHO_DEDUP_WINDOW_MS = 10_000L
     }
 }

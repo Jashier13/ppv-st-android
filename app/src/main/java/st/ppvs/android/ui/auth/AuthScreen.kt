@@ -3,15 +3,22 @@ package st.ppvs.android.ui.auth
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -23,6 +30,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.browser.customtabs.CustomTabsIntent
@@ -108,7 +116,12 @@ fun AuthScreen(
                     )
                 },
                 navigationIcon = {
-                    TextButton(onClick = onBack) { Text("Back") }
+                    IconButton(onClick = onBack) {
+                        Icon(
+                            Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = "Back",
+                        )
+                    }
                 },
             )
         },
@@ -311,7 +324,7 @@ private fun SubmitButton(
     }
 }
 
-/** Discord + Twitch login — the site's two OAuth providers. */
+/** Discord + Twitch login — the site's two OAuth providers, with brand icons. */
 @Composable
 private fun OAuthRow(viewModel: AuthViewModel) {
     val context = androidx.compose.ui.platform.LocalContext.current
@@ -326,7 +339,15 @@ private fun OAuthRow(viewModel: AuthViewModel) {
                 }
             },
             modifier = Modifier.weight(1f),
-        ) { Text("Discord") }
+        ) {
+            Icon(
+                painterResource(st.ppvs.android.R.drawable.ic_discord),
+                contentDescription = null,
+                modifier = Modifier.size(18.dp),
+            )
+            Spacer(Modifier.width(8.dp))
+            Text("Discord")
+        }
         OutlinedButton(
             onClick = {
                 viewModel.startOAuth(OAuthProvider.TWITCH) { url ->
@@ -337,6 +358,14 @@ private fun OAuthRow(viewModel: AuthViewModel) {
                 }
             },
             modifier = Modifier.weight(1f),
-        ) { Text("Twitch") }
+        ) {
+            Icon(
+                painterResource(st.ppvs.android.R.drawable.ic_twitch),
+                contentDescription = null,
+                modifier = Modifier.size(18.dp),
+            )
+            Spacer(Modifier.width(8.dp))
+            Text("Twitch")
+        }
     }
 }

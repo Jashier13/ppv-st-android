@@ -93,7 +93,13 @@ fun ChatPanel(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Spacer(Modifier.weight(1f))
-            if (state.reconnecting) {
+            if (state.connection is ChatConnectionState.Closed) {
+                Text(
+                    "Chat disconnected",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.error,
+                )
+            } else if (state.reconnecting) {
                 Text(
                     "Reconnecting…",
                     style = MaterialTheme.typography.labelSmall,
@@ -147,7 +153,17 @@ fun ChatPanel(
         }
 
         if (state.joined) {
-            ChatInput(enabled = state.canSend, onSend = onSend, Modifier.fillMaxWidth())
+            Column(Modifier.fillMaxWidth()) {
+                state.sendError?.let { err ->
+                    Text(
+                        text = err,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.error,
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 2.dp),
+                    )
+                }
+                ChatInput(enabled = state.canSend, onSend = onSend, Modifier.fillMaxWidth())
+            }
         } else {
             // Guest Enter-to-join gate (the site gates guest input the same way).
             Row(

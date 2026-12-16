@@ -11,8 +11,10 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.RemoveRedEye
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -150,11 +152,13 @@ fun StreamCard(
                     modifier = Modifier.padding(top = 4.dp),
                 ) {
                     stream.viewers?.let { viewers ->
-                        Box(
-                            Modifier
-                                .size(8.dp)
-                                .clip(CircleShape)
-                                .background(Color(0xFFE5484D)),
+                        // Eye icon + count: an explicit viewer count. A bare
+                        // number after the live dot read as a channel number.
+                        Icon(
+                            Icons.Filled.RemoveRedEye,
+                            contentDescription = "${formatViewers(viewers)} watching",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(14.dp),
                         )
                         Text(
                             text = formatViewers(viewers),
