@@ -1,5 +1,7 @@
 # ppv-st-android
 
+[![CI](https://github.com/Jashier13/ppv-st-android/actions/workflows/ci.yml/badge.svg)](https://github.com/Jashier13/ppv-st-android/actions/workflows/ci.yml)
+
 Unofficial Android client for **ppv.st** — live streams, VOD and live chat with built-in ad blocking.
 
 Kotlin + Jetpack Compose, single `:app` module. `minSdk 26` (Android 8.0), `targetSdk 36`.
