@@ -1,0 +1,33 @@
+# ppv-st-android
+
+Unofficial Android client for **ppv.st** — live streams, VOD and live chat with built-in ad blocking.
+
+Kotlin + Jetpack Compose, single `:app` module. `minSdk 26` (Android 8.0), `targetSdk 36`.
+
+## Features
+
+- **Live & VOD browsing** — home screen with jump chips, live-now hero and per-category grids; stream listing with search; pull-to-refresh with Room offline fallback.
+- **Player** — native HLS playback via Media3 (background audio, MediaSession/notification, PiP) with a WebView fallback for iframe embeds; known-host SSL policy; fullscreen and orientation handling.
+- **Ad blocking** — [Edsuns ad-filter](https://github.com/Edsuns/AdblockAndroid) engine with AdGuard Base + EasyList subscriptions and a bundled ppv.st custom list; master toggle in settings.
+- **Live chat** — WebSocket (`wss://ws.television.st/chat`) with reconnect resume, capped exponential backoff, Room-persisted history, guest join gate.
+- **Auth** — email register/login/recover/verify with Turnstile challenge, Discord & Twitch OAuth via Custom Tabs (`ppvs://` fallback), Keystore AES-GCM session storage.
+- **Extras** — multiview (two panes), stream requests, IPTV M3U export, BlurHash placeholders, Plausible analytics with opt-out, Firebase Crashlytics (placeholder config).
+
+## Stack
+
+Kotlin 2.5 · Compose (BOM) · Hilt + KSP · Room · Media3 · Retrofit/OkHttp 5 · Coil 3 · Gradle 9.6 / AGP 9.5.3.
+
+## Build
+
+Requires JDK 17+ and the Android SDK (path in `local.properties`, not committed).
+
+```bash
+./gradlew assembleDebug   # build
+./gradlew test            # unit tests (Robolectric/JVM)
+./gradlew connectedDebugAndroidTest  # instrumented tests (device/emulator)
+```
+
+## Notes
+
+- `app/google-services.json` is a documented **placeholder** — swap in a real Firebase config to activate Crashlytics, then flip the mapping/symbol upload flags in `app/build.gradle.kts`.
+- QA screenshots and reports live in `qa-output/` (gitignored).
