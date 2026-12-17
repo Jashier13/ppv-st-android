@@ -225,6 +225,8 @@ dependencies {
     implementation(libs.adblock.client)
     // Robolectric on the JUnit Platform (experimental JUnit 5 support, 4.19+)
     testImplementation(libs.robolectric.junit.platform)
+    // Worker unit tests (TestListenableWorkerBuilder) — stream reminders.
+    testImplementation(libs.androidx.work.testing)
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
 
     androidTestImplementation(libs.mockk.android)

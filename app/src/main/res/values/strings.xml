@@ -3,4 +3,6 @@
     <string name="app_name">ppv.st</string>
     <!-- Phase 8: background-audio notification channel. -->
     <string name="playback_channel_name">Playback</string>
+    <!-- Stream-start reminder notification channel. -->
+    <string name="reminder_channel_name">Stream reminders</string>
 </resources>

@@ -23,6 +23,7 @@ import st.ppvs.android.data.repo.AuthRepository
 import st.ppvs.android.data.repo.OAuthCallbackParams
 import st.ppvs.android.data.repo.ThemeMode
 import st.ppvs.android.player.NativePlaybackGate
+import st.ppvs.android.ui.navigation.PendingStreamNavigation
 import st.ppvs.android.ui.navigation.PpvsNavHost
 import st.ppvs.android.ui.theme.PpvsTheme
 import javax.inject.Inject
@@ -54,6 +55,7 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         handleOAuthCallback(intent)
+        handleStreamReminderIntent(intent)
         setContent {
             // Phase 8: the playback service posts a media notification; ask
             // for the notification permission once (API 33+). Playback works
@@ -81,6 +83,18 @@ class MainActivity : ComponentActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         handleOAuthCallback(intent)
+        handleStreamReminderIntent(intent)
+    }
+
+    /**
+     * Stream-reminder notification tap: the worker's PendingIntent carries
+     * [EXTRA_STREAM_ID]; hand it to [PendingStreamNavigation] so the nav
+     * host (which owns the NavController) opens that stream's player — on
+     * cold start and on `singleTop` re-delivery alike.
+     */
+    private fun handleStreamReminderIntent(intent: android.content.Intent) {
+        val streamId = intent.getLongExtra(EXTRA_STREAM_ID, 0L)
+        if (streamId > 0L) PendingStreamNavigation.request(streamId)
     }
 
     /**
@@ -118,5 +132,10 @@ class MainActivity : ComponentActivity() {
             runCatching { authRepository.completeOAuth(data) }
                 .onFailure { Log.w("Auth", "OAuth callback failed", it) }
         }
+    }
+
+    companion object {
+        /** Extra on the reminder notification's PendingIntent (see StreamReminderWorker). */
+        const val EXTRA_STREAM_ID = "st.ppvs.android.extra.STREAM_ID"
     }
 }

@@ -53,6 +53,7 @@ fun SettingsScreen(
     val accountUser by viewModel.accountUser.collectAsStateWithLifecycle()
     val adBlockEnabled by viewModel.adBlockEnabled.collectAsStateWithLifecycle()
     val analyticsEnabled by viewModel.analyticsEnabled.collectAsStateWithLifecycle()
+    val streamRemindersEnabled by viewModel.streamRemindersEnabled.collectAsStateWithLifecycle()
     val iptvExport by viewModel.iptvExport.collectAsStateWithLifecycle()
     val context = LocalContext.current
     var reportedRule by remember { mutableStateOf("") }
@@ -231,6 +232,36 @@ fun SettingsScreen(
                 Switch(
                     checked = analyticsEnabled,
                     onCheckedChange = { viewModel.setAnalyticsEnabled(it) },
+                )
+            }
+
+            // -- Stream-start reminders (WorkManager one-shots) --------------
+            Text(
+                "Stream reminders",
+                style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier.padding(start = 16.dp, top = 24.dp, bottom = 8.dp),
+            )
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .selectable(
+                        selected = streamRemindersEnabled,
+                        onClick = { viewModel.setStreamRemindersEnabled(!streamRemindersEnabled) },
+                    )
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text("Remind me before streams start", style = MaterialTheme.typography.bodyLarge)
+                    Text(
+                        "Notifies you 15 minutes before a scheduled stream goes live. " +
+                            "Tap the notification to open the stream.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                Switch(
+                    checked = streamRemindersEnabled,
+                    onCheckedChange = { viewModel.setStreamRemindersEnabled(it) },
                 )
             }
 

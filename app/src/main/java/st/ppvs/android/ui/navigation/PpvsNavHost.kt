@@ -18,6 +18,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavType
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.compose.NavHost
@@ -87,6 +88,16 @@ fun PpvsNavHost() {
     val navTracker: NavTrackerViewModel = hiltViewModel()
     LaunchedEffect(currentRoute) {
         currentRoute?.let(navTracker::track)
+    }
+
+    // Stream-reminder notification tap (MainActivity stashes the stream id):
+    // open that stream's player, then clear the hand-off.
+    val pendingReminderStreamId by PendingStreamNavigation.streamId.collectAsStateWithLifecycle()
+    LaunchedEffect(pendingReminderStreamId) {
+        pendingReminderStreamId?.let { streamId ->
+            navController.navigate(Routes.player(streamId.toString()))
+            PendingStreamNavigation.consume()
+        }
     }
 
     Scaffold(

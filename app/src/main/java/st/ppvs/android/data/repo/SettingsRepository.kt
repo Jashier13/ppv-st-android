@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.Flow
@@ -37,6 +38,8 @@ class SettingsRepository @Inject constructor(
     private val themeModeKey = stringPreferencesKey("nuxt-color-mode")
     private val adBlockEnabledKey = booleanPreferencesKey("adblock-enabled")
     private val analyticsEnabledKey = booleanPreferencesKey("analytics-enabled")
+    private val streamRemindersEnabledKey = booleanPreferencesKey("stream-reminders-enabled")
+    private val scheduledReminderIdsKey = stringSetPreferencesKey("reminder-scheduled-streams")
 
     val themeMode: Flow<ThemeMode> = context.prefsDataStore.data.map { prefs ->
         ThemeMode.from(prefs[themeModeKey])
@@ -66,5 +69,34 @@ class SettingsRepository @Inject constructor(
 
     suspend fun setAnalyticsEnabled(enabled: Boolean) {
         context.prefsDataStore.edit { prefs -> prefs[analyticsEnabledKey] = enabled }
+    }
+
+    /**
+     * Stream-start reminders (WorkManager one-shot notifications ~15 min
+     * before `starts_at`). Default: on. [StreamReminderScheduler] gates its
+     * sync on this; toggling off cancels the recorded reminders.
+     */
+    val streamRemindersEnabled: Flow<Boolean> = context.prefsDataStore.data.map { prefs ->
+        prefs[streamRemindersEnabledKey] ?: true
+    }
+
+    suspend fun setStreamRemindersEnabled(enabled: Boolean) {
+        context.prefsDataStore.edit { prefs -> prefs[streamRemindersEnabledKey] = enabled }
+    }
+
+    /**
+     * Stream ids with a pending reminder work request — scheduler state, kept
+     * here so DataStore access stays in one place. Lets [cancelAll] cancel
+     * precisely instead of `cancelAllWork()` (which would also drop the
+     * ad-filter engine's periodic work).
+     */
+    val scheduledReminderIds: Flow<Set<Long>> = context.prefsDataStore.data.map { prefs ->
+        prefs[scheduledReminderIdsKey].orEmpty().mapNotNull { it.toLongOrNull() }.toSet()
+    }
+
+    suspend fun setScheduledReminderIds(ids: Set<Long>) {
+        context.prefsDataStore.edit { prefs ->
+            prefs[scheduledReminderIdsKey] = ids.map { it.toString() }.toSet()
+        }
     }
 }

@@ -17,6 +17,7 @@ import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import st.ppvs.android.adblock.AdFilterEngine
+import st.ppvs.android.data.reminder.StreamReminderScheduler
 import st.ppvs.android.data.repo.Schedule
 import st.ppvs.android.data.repo.SettingsRepository
 import st.ppvs.android.data.repo.StreamsRepository
@@ -31,8 +32,10 @@ class SettingsViewModelTest {
     private val repository = mockk<SettingsRepository>(relaxed = true)
     private val adFilter = mockk<AdFilterEngine>(relaxed = true)
     private val streamsRepository = mockk<StreamsRepository>()
+    private val reminderScheduler = mockk<StreamReminderScheduler>(relaxed = true)
     private val adBlockPref = MutableStateFlow(true)
     private val analyticsPref = MutableStateFlow(true)
+    private val remindersPref = MutableStateFlow(true)
 
     @BeforeEach
     fun setUp() {
@@ -40,12 +43,16 @@ class SettingsViewModelTest {
         every { repository.adBlockEnabled } returns adBlockPref
         every { repository.themeMode } returns MutableStateFlow(ThemeMode.DARK)
         every { repository.analyticsEnabled } returns analyticsPref
+        every { repository.streamRemindersEnabled } returns remindersPref
         // Persisted writes feed the preference flow, like DataStore does.
         coEvery { repository.setAdBlockEnabled(any()) } coAnswers {
             adBlockPref.value = firstArg()
         }
         coEvery { repository.setAnalyticsEnabled(any()) } coAnswers {
             analyticsPref.value = firstArg()
+        }
+        coEvery { repository.setStreamRemindersEnabled(any()) } coAnswers {
+            remindersPref.value = firstArg()
         }
     }
 
@@ -57,7 +64,7 @@ class SettingsViewModelTest {
     private val authRepository = mockk<st.ppvs.android.data.repo.AuthRepository>(relaxed = true)
 
     private fun viewModel() =
-        SettingsViewModel(repository, adFilter, streamsRepository, authRepository)
+        SettingsViewModel(repository, adFilter, streamsRepository, authRepository, reminderScheduler)
 
     @Test
     fun `ad-block toggle persists and applies to the engine`() = runTest {
@@ -92,6 +99,21 @@ class SettingsViewModelTest {
             assertEquals(false, awaitItem())
         }
         coVerify(exactly = 1) { repository.setAnalyticsEnabled(false) }
+    }
+
+    @Test
+    fun `stream reminders toggle persists and cancels or re-arms the scheduler`() = runTest {
+        val vm = viewModel()
+        vm.streamRemindersEnabled.test {
+            assertEquals(true, awaitItem()) // default on
+            vm.setStreamRemindersEnabled(false)
+            assertEquals(false, awaitItem())
+            vm.setStreamRemindersEnabled(true)
+            assertEquals(true, awaitItem())
+        }
+        coVerify(exactly = 1) { repository.setStreamRemindersEnabled(false) }
+        coVerify(exactly = 1) { reminderScheduler.cancelAll() }
+        coVerify(exactly = 1) { reminderScheduler.resyncFromCache() }
     }
 
     @Test

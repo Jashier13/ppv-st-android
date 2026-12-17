@@ -115,6 +115,8 @@ adblock-client = { group = "com.github.Edsuns.AdblockAndroid", name = "adblock-c
 # (targetSdk 36) and crash-loops the app at startup. Gradle highest-version
 # wins overrides the library's transitive 2.4.0; the API is backward compatible.
 androidx-work-runtime-ktx = { group = "androidx.work", name = "work-runtime-ktx", version = "2.12.0" }
+# Unit-test harness for workers (TestListenableWorkerBuilder) — stream reminders.
+androidx-work-testing = { group = "androidx.work", name = "work-testing", version = "2.12.0" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }

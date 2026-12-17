@@ -3,6 +3,7 @@
 ## Unreleased
 
 ### Added
+- **Stream-start reminders** — every scheduled stream with a known start time gets a one-shot WorkManager notification 15 minutes before it goes live (re-armed on every schedule refresh; streams that drop off the schedule have their reminder cancelled). Tap opens the stream's player. Master toggle in Settings → "Stream reminders"; off cancels all recorded reminders, on re-arms from the cached schedule.
 - **In-app self-update from GitHub Releases** — the app checks `Jashier13/ppv-st-android`'s latest release on launch (and via About → "Check for updates"), compares the release tag against the installed version, and offers to download + install the newer APK through the system installer (FileProvider + `ACTION_VIEW`). Optional `PPVS_GITHUB_TOKEN` (env or `keystore.properties`) is attached if the repo ever goes private; public repos need none.
 
 ## 1.0.0 — 2026-12-16

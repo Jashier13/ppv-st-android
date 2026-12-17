@@ -8,6 +8,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import st.ppvs.android.data.repo.Schedule
+import st.ppvs.android.data.reminder.StreamReminderScheduler
 import st.ppvs.android.data.repo.StreamsRepository
 import javax.inject.Inject
 
@@ -21,6 +22,8 @@ data class StreamsUiState(
 @HiltViewModel
 class StreamsViewModel @Inject constructor(
     private val repository: StreamsRepository,
+    /** Keeps pending stream-start reminders in sync with every schedule load. */
+    private val reminderScheduler: StreamReminderScheduler,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(StreamsUiState())
@@ -31,6 +34,7 @@ class StreamsViewModel @Inject constructor(
         viewModelScope.launch {
             repository.cachedOnce()?.let { cached ->
                 _uiState.value = _uiState.value.copy(schedule = cached)
+                reminderScheduler.sync(cached)
             }
         }
         refresh()
@@ -42,6 +46,7 @@ class StreamsViewModel @Inject constructor(
             repository.refresh()
                 .onSuccess { schedule ->
                     _uiState.value = _uiState.value.copy(loading = false, schedule = schedule)
+                    reminderScheduler.sync(schedule)
                 }
                 .onFailure { error ->
                     // Keep any cached schedule visible; surface the error alongside.

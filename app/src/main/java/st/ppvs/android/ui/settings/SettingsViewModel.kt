@@ -11,6 +11,7 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import st.ppvs.android.adblock.AdFilterEngine
 import st.ppvs.android.data.export.M3uExporter
+import st.ppvs.android.data.reminder.StreamReminderScheduler
 import st.ppvs.android.data.repo.AuthRepository
 import st.ppvs.android.data.repo.SettingsRepository
 import st.ppvs.android.data.repo.StreamsRepository
@@ -27,6 +28,8 @@ class SettingsViewModel @Inject constructor(
     private val streamsRepository: StreamsRepository,
     /** Auth state for the Settings account section (Phase 7). */
     private val authRepository: AuthRepository,
+    /** Stream-start reminder reconciliation (settings toggle on/off). */
+    private val reminderScheduler: StreamReminderScheduler,
 ) : ViewModel() {
 
     /** Logged-in user record, null when signed out (Phase 7). */
@@ -73,6 +76,21 @@ class SettingsViewModel @Inject constructor(
 
     fun setAnalyticsEnabled(enabled: Boolean) {
         viewModelScope.launch { repository.setAnalyticsEnabled(enabled) }
+    }
+
+    /**
+     * Stream-start reminders master switch. Default: on. Off cancels every
+     * recorded reminder work request; on re-arms from the cached schedule
+     * (no network round-trip needed).
+     */
+    val streamRemindersEnabled: StateFlow<Boolean> = repository.streamRemindersEnabled
+        .stateIn(viewModelScope, SharingStarted.Eagerly, true)
+
+    fun setStreamRemindersEnabled(enabled: Boolean) {
+        viewModelScope.launch {
+            repository.setStreamRemindersEnabled(enabled)
+            if (enabled) reminderScheduler.resyncFromCache() else reminderScheduler.cancelAll()
+        }
     }
 
     /** IPTV playlist (M3U) export state (Phase 6) — generated from the cached schedule. */
