@@ -4,10 +4,13 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import st.ppvs.android.adblock.AdFilterEngine
+import st.ppvs.android.data.repo.FavoritesRepository
 import st.ppvs.android.data.repo.StreamsRepository
 import st.ppvs.android.domain.Stream
 import st.ppvs.android.domain.StreamDetail
@@ -51,10 +54,16 @@ class PlayerViewModel @Inject constructor(
     val adFilter: AdFilterEngine,
     /** Phase 8: app-scoped flag read by MainActivity's auto-PiP on home. */
     val nativePlaybackGate: NativePlaybackGate,
+    /** Followed streams — drives the player's heart toggle. */
+    private val favoritesRepository: FavoritesRepository,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(PlayerUiState())
     val uiState: StateFlow<PlayerUiState> = _uiState.asStateFlow()
+
+    /** Followed stream ids; the screen checks membership for [streamId]. */
+    val favoriteIds: StateFlow<Set<Long>> = favoritesRepository.observeIds()
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptySet())
 
     /** Load detail for [streamId]; on failure fall back to the cached schedule entry. */
     fun load(streamId: Long) {
@@ -89,6 +98,18 @@ class PlayerViewModel @Inject constructor(
             source = PlayerSourceResolver.resolve(substream),
             error = null,
         )
+    }
+
+    /** Follow/unfollow the currently loaded stream (snapshot from detail/fallback). */
+    fun toggleFavorite() {
+        val s = _uiState.value
+        val stream = Stream(
+            id = s.streamId,
+            name = s.displayName.orEmpty(),
+            poster = s.poster,
+            tag = s.tag,
+        )
+        viewModelScope.launch { favoritesRepository.toggle(stream) }
     }
 
     fun retry() = load(_uiState.value.streamId)

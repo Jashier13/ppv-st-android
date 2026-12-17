@@ -13,8 +13,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.RemoveRedEye
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -50,6 +53,10 @@ fun parseAccentColors(colors: List<String>): List<Color> = colors.mapNotNull { h
  * Stream card for the home/streams grids: poster with BlurHash placeholder,
  * dominant-color accent gradient, title, tag/league label, viewer-count dot,
  * and either a countdown chip (`D days, HH:MM:SS`) or a 24/7 badge.
+ *
+ * When [onFavoriteClick] is provided, a heart toggle sits over the poster's
+ * top-right corner ([isFavorite] fills it); both default to null/false so
+ * existing callers are unaffected.
  */
 @Composable
 fun StreamCard(
@@ -57,6 +64,8 @@ fun StreamCard(
     nowMillis: Long,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    isFavorite: Boolean = false,
+    onFavoriteClick: (() -> Unit)? = null,
 ) {
     val accent = parseAccentColors(stream.colors).firstOrNull()
         ?: stream.blurhash?.let { hash ->
@@ -137,6 +146,20 @@ fun StreamCard(
                         .align(Alignment.BottomEnd)
                         .padding(6.dp),
                 )
+                if (onFavoriteClick != null) {
+                    IconButton(
+                        onClick = onFavoriteClick,
+                        modifier = Modifier
+                            .align(Alignment.TopEnd)
+                            .testTag("favorite-toggle"),
+                    ) {
+                        Icon(
+                            imageVector = if (isFavorite) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,
+                            contentDescription = if (isFavorite) "Unfollow stream" else "Follow stream",
+                            tint = if (isFavorite) Color(0xFFE5484D) else Color.White,
+                        )
+                    }
+                }
             }
             Column(Modifier.padding(10.dp)) {
                 Text(

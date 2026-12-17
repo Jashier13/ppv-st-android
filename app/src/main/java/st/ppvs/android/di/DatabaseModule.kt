@@ -8,6 +8,7 @@ import dagger.hilt.InstallIn
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
 import st.ppvs.android.data.db.ChatMessageDao
+import st.ppvs.android.data.db.FavoriteStreamDao
 import st.ppvs.android.data.db.PpvsDatabase
 import st.ppvs.android.data.db.ScheduleCacheDao
 import javax.inject.Singleton
@@ -20,7 +21,7 @@ object DatabaseModule {
     @Singleton
     fun provideDatabase(@ApplicationContext context: Context): PpvsDatabase =
         Room.databaseBuilder(context, PpvsDatabase::class.java, PpvsDatabase.NAME)
-            .addMigrations(PpvsDatabase.MIGRATION_1_2)
+            .addMigrations(PpvsDatabase.MIGRATION_1_2, PpvsDatabase.MIGRATION_2_3)
             .build()
 
     @Provides
@@ -28,4 +29,7 @@ object DatabaseModule {
 
     @Provides
     fun provideChatMessageDao(db: PpvsDatabase): ChatMessageDao = db.chatMessageDao()
+
+    @Provides
+    fun provideFavoriteStreamDao(db: PpvsDatabase): FavoriteStreamDao = db.favoriteStreamDao()
 }

@@ -47,3 +47,19 @@ data class ChatMessageEntity(
     val discordUsername: String? = null,
     val discordId: String? = null,
 )
+
+/**
+ * Followed ("favorite") stream. [name]/[poster]/[tag] are a snapshot taken
+ * when the stream was favorited so the favorites list still renders offline
+ * or after the stream drops off the schedule; [streamId] stays the join key
+ * back into the live schedule.
+ */
+@Entity(tableName = "favorite_streams")
+data class FavoriteStreamEntity(
+    @PrimaryKey val streamId: Long,
+    val name: String,
+    val poster: String? = null,
+    val tag: String? = null,
+    /** Unix millis — favorites sort newest-first. */
+    val addedAt: Long,
+)

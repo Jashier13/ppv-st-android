@@ -28,6 +28,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Chat
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.Fullscreen
 import androidx.compose.material.icons.filled.FullscreenExit
 import androidx.compose.material.icons.filled.PictureInPictureAlt
@@ -57,6 +59,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -104,6 +107,7 @@ fun StreamPlayerScreen(
     viewModel: PlayerViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val favoriteIds by viewModel.favoriteIds.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val view = LocalView.current
     val configuration = LocalConfiguration.current
@@ -275,6 +279,8 @@ fun StreamPlayerScreen(
                 onToggleFullscreen = { fullscreen = !fullscreen },
                 onEnterPip = enterPip,
                 now = now,
+                isFavorite = state.streamId in favoriteIds,
+                onToggleFavorite = viewModel::toggleFavorite,
             )
         }
 
@@ -362,6 +368,8 @@ private fun PlayerArea(
     onToggleFullscreen: () -> Unit,
     onEnterPip: () -> Unit,
     now: Long,
+    isFavorite: Boolean,
+    onToggleFavorite: () -> Unit,
 ) {
     // Fullscreen (or landscape) gives the player the whole screen; portrait
     // otherwise keeps the 16:9 player above the info card / chat.
@@ -430,6 +438,16 @@ private fun PlayerArea(
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f),
             )
+            IconButton(
+                onClick = onToggleFavorite,
+                modifier = Modifier.testTag("player-favorite-toggle"),
+            ) {
+                Icon(
+                    imageVector = if (isFavorite) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,
+                    contentDescription = if (isFavorite) "Unfollow stream" else "Follow stream",
+                    tint = if (isFavorite) Color(0xFFE5484D) else Color.White,
+                )
+            }
             if (isNative) {
                 IconButton(onClick = onEnterPip) {
                     Icon(

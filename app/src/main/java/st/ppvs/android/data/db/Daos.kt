@@ -37,3 +37,22 @@ interface ChatMessageDao {
     @Query("DELETE FROM chat_messages WHERE streamId = :streamId")
     suspend fun clearStream(streamId: Long)
 }
+
+@Dao
+interface FavoriteStreamDao {
+
+    @Query("SELECT * FROM favorite_streams ORDER BY addedAt DESC")
+    fun observeAll(): Flow<List<FavoriteStreamEntity>>
+
+    @Query("SELECT streamId FROM favorite_streams")
+    fun observeIds(): Flow<List<Long>>
+
+    @Query("SELECT EXISTS(SELECT 1 FROM favorite_streams WHERE streamId = :streamId)")
+    suspend fun exists(streamId: Long): Boolean
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsert(entity: FavoriteStreamEntity)
+
+    @Query("DELETE FROM favorite_streams WHERE streamId = :streamId")
+    suspend fun delete(streamId: Long)
+}

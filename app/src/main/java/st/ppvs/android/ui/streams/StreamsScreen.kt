@@ -15,6 +15,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -32,6 +33,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -55,6 +57,7 @@ fun StreamsScreen(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     var query by remember { mutableStateOf("") }
+    var favoritesOnly by remember { mutableStateOf(false) }
     var now by remember { mutableStateOf(System.currentTimeMillis()) }
     LaunchedEffect(Unit) {
         while (true) {
@@ -64,8 +67,11 @@ fun StreamsScreen(
     }
 
     val all = state.schedule?.categories?.flatMap { it.streams }.orEmpty()
-    val filtered = remember(all, query) {
-        if (query.isBlank()) all else all.filter { stream ->
+    val scoped = remember(all, favoritesOnly, state.favoriteIds) {
+        if (favoritesOnly) all.filter { it.id in state.favoriteIds } else all
+    }
+    val filtered = remember(scoped, query) {
+        if (query.isBlank()) scoped else scoped.filter { stream ->
             stream.name.contains(query, ignoreCase = true) ||
                 stream.tag?.contains(query, ignoreCase = true) == true ||
                 stream.sourceTag?.contains(query, ignoreCase = true) == true ||
@@ -117,13 +123,49 @@ fun StreamsScreen(
                                     .padding(horizontal = 16.dp),
                             )
                         }
-                        item(key = "count") {
-                            Row(Modifier.padding(horizontal = 16.dp)) {
+                        item(key = "favorites-chip") {
+                            Row(
+                                Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 16.dp),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                FilterChip(
+                                    selected = favoritesOnly,
+                                    onClick = { favoritesOnly = !favoritesOnly },
+                                    label = { Text("Favorites") },
+                                    modifier = Modifier.testTag("favorites-filter"),
+                                )
                                 Text(
                                     "${filtered.size} streams",
                                     style = MaterialTheme.typography.labelMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
+                            }
+                        }
+                        if (filtered.isEmpty() && favoritesOnly && query.isBlank()) {
+                            item(key = "empty-favorites") {
+                                Column(
+                                    Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 32.dp, vertical = 48.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                ) {
+                                    Text(
+                                        "No followed streams yet",
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        textAlign = TextAlign.Center,
+                                    )
+                                    Spacer(Modifier.height(4.dp))
+                                    Text(
+                                        "Tap the heart on any stream to follow it.",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        textAlign = TextAlign.Center,
+                                    )
+                                }
                             }
                         }
                         if (filtered.isEmpty() && query.isNotBlank()) {
@@ -158,6 +200,8 @@ fun StreamsScreen(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .padding(horizontal = 16.dp),
+                                isFavorite = stream.id in state.favoriteIds,
+                                onFavoriteClick = { viewModel.toggleFavorite(stream) },
                             )
                         }
                     }

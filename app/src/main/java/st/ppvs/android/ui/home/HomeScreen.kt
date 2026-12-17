@@ -178,6 +178,8 @@ fun HomeScreen(
                     now = now,
                     onStreamClick = onStreamClick,
                     listState = listState,
+                    favoriteIds = state.favoriteIds,
+                    onFavoriteClick = viewModel::toggleFavorite,
                     onCategoryJump = { categoryId ->
                         val index = sections.indexOfFirst {
                             it is HomeSection.CategoryHeader && it.category.id == categoryId
@@ -197,6 +199,8 @@ private fun HomeContent(
     now: Long,
     onStreamClick: (Stream) -> Unit,
     listState: LazyListState,
+    favoriteIds: Set<Long>,
+    onFavoriteClick: (Stream) -> Unit,
     onCategoryJump: (Int) -> Unit,
 ) {
     LazyColumn(
@@ -261,6 +265,8 @@ private fun HomeContent(
                                 nowMillis = now,
                                 onClick = { onStreamClick(stream) },
                                 modifier = Modifier.width(280.dp),
+                                isFavorite = stream.id in favoriteIds,
+                                onFavoriteClick = { onFavoriteClick(stream) },
                             )
                         }
                     }
@@ -272,7 +278,13 @@ private fun HomeContent(
 
                 is HomeSection.CategoryGrid -> item(key = "grid-${section.category.id}") {
                     // Nested grid sized to content — no nested scrolling.
-                    CategoryGrid(section.category.streams, now, onStreamClick)
+                    CategoryGrid(
+                        streams = section.category.streams,
+                        now = now,
+                        onStreamClick = onStreamClick,
+                        favoriteIds = favoriteIds,
+                        onFavoriteClick = onFavoriteClick,
+                    )
                 }
             }
         }
@@ -289,6 +301,8 @@ private fun CategoryGrid(
     streams: List<Stream>,
     now: Long,
     onStreamClick: (Stream) -> Unit,
+    favoriteIds: Set<Long>,
+    onFavoriteClick: (Stream) -> Unit,
 ) {
     val screenWidth = LocalConfiguration.current.screenWidthDp.dp
     // Mirrors GridCells.Adaptive(170.dp): floor(screen/170) columns, >= 1.
@@ -314,6 +328,8 @@ private fun CategoryGrid(
                 nowMillis = now,
                 onClick = { onStreamClick(stream) },
                 modifier = Modifier.fillMaxWidth(),
+                isFavorite = stream.id in favoriteIds,
+                onFavoriteClick = { onFavoriteClick(stream) },
             )
         }
     }

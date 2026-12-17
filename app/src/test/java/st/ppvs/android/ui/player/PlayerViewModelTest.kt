@@ -2,8 +2,10 @@ package st.ppvs.android.ui.player
 
 import app.cash.turbine.test
 import io.mockk.coEvery
+import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
@@ -15,6 +17,7 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import st.ppvs.android.adblock.NoOpAdFilter
+import st.ppvs.android.data.repo.FavoritesRepository
 import st.ppvs.android.data.repo.Schedule
 import st.ppvs.android.data.repo.StreamsRepository
 import st.ppvs.android.domain.Stream
@@ -83,7 +86,12 @@ class PlayerViewModelTest {
     fun `detail success resolves the default iframe source`() = runTest {
         val repository = mockk<StreamsRepository>()
         coEvery { repository.detail(18172L) } returns Result.success(detail)
-        val viewModel = PlayerViewModel(repository, NoOpAdFilter, NativePlaybackGate())
+        val viewModel = PlayerViewModel(
+            repository,
+            NoOpAdFilter,
+            NativePlaybackGate(),
+            mockFavorites(),
+        )
 
         viewModel.uiState.test {
             assertEquals(PlayerUiState(), awaitItem()) // initial
@@ -103,7 +111,12 @@ class PlayerViewModelTest {
         val repository = mockk<StreamsRepository>()
         coEvery { repository.detail(18172L) } returns Result.failure(IOException("boom"))
         coEvery { repository.cachedOnce() } returns cachedSchedule
-        val viewModel = PlayerViewModel(repository, NoOpAdFilter, NativePlaybackGate())
+        val viewModel = PlayerViewModel(
+            repository,
+            NoOpAdFilter,
+            NativePlaybackGate(),
+            mockFavorites(),
+        )
 
         viewModel.uiState.test {
             awaitItem() // initial
@@ -122,7 +135,12 @@ class PlayerViewModelTest {
         val repository = mockk<StreamsRepository>()
         coEvery { repository.detail(18172L) } returns Result.failure(IOException("boom"))
         coEvery { repository.cachedOnce() } returns null
-        val viewModel = PlayerViewModel(repository, NoOpAdFilter, NativePlaybackGate())
+        val viewModel = PlayerViewModel(
+            repository,
+            NoOpAdFilter,
+            NativePlaybackGate(),
+            mockFavorites(),
+        )
 
         viewModel.uiState.test {
             awaitItem() // initial
@@ -139,7 +157,12 @@ class PlayerViewModelTest {
     fun `switchTo replaces the source with the substream's`() = runTest {
         val repository = mockk<StreamsRepository>()
         coEvery { repository.detail(18172L) } returns Result.success(detail)
-        val viewModel = PlayerViewModel(repository, NoOpAdFilter, NativePlaybackGate())
+        val viewModel = PlayerViewModel(
+            repository,
+            NoOpAdFilter,
+            NativePlaybackGate(),
+            mockFavorites(),
+        )
 
         viewModel.uiState.test {
             awaitItem() // initial
@@ -172,7 +195,12 @@ class PlayerViewModelTest {
                 ),
             ),
         )
-        val viewModel = PlayerViewModel(repository, NoOpAdFilter, NativePlaybackGate())
+        val viewModel = PlayerViewModel(
+            repository,
+            NoOpAdFilter,
+            NativePlaybackGate(),
+            mockFavorites(),
+        )
 
         viewModel.uiState.test {
             awaitItem() // initial
@@ -183,4 +211,31 @@ class PlayerViewModelTest {
             assertEquals("https://cdn.example/nfl/index.m3u8", final.source?.url)
         }
     }
+
+    @Test
+    fun `toggleFavorite follows and unfollows the loaded stream`() = runTest {
+        val repository = mockk<StreamsRepository>()
+        coEvery { repository.detail(18172L) } returns Result.success(detail)
+        val favorites = mockk<FavoritesRepository>(relaxed = true)
+        every { favorites.observeIds() } returns flowOf(emptySet())
+        val viewModel = PlayerViewModel(repository, NoOpAdFilter, NativePlaybackGate(), favorites)
+
+        viewModel.load(18172L)
+        // Not followed yet → heart outline; toggling follows with a snapshot.
+        assertEquals(false, 18172L in viewModel.favoriteIds.value)
+        viewModel.toggleFavorite()
+        io.mockk.coVerify {
+            favorites.toggle(
+                match { it.id == 18172L && it.name == "NFL Network" },
+            )
+        }
+        // Toggling again unfollows (repository decides; VM just delegates).
+        viewModel.toggleFavorite()
+        io.mockk.coVerify(exactly = 2) { favorites.toggle(any<Stream>()) }
+    }
+
+    /** Favorites mock whose id flow stays empty unless a test overrides it. */
+    private fun mockFavorites(): FavoritesRepository =
+        mockk<FavoritesRepository>(relaxed = true)
+            .also { every { it.observeIds() } returns flowOf(emptySet()) }
 }
