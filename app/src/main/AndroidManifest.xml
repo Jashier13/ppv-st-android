@@ -11,6 +11,18 @@
          (see data/update/ApkInstaller + the .fileprovider below). -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
+    <!-- In-app updates: Android 11+ package visibility hides the system
+         installer from startActivity resolution unless declared here —
+         without this, the ACTION_VIEW package-archive handoff in ApkInstaller
+         throws ActivityNotFoundException ("No Activity found to handle
+         Intent"). -->
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <data android:mimeType="application/vnd.android.package-archive" />
+        </intent>
+    </queries>
+
     <application
         android:name=".PpvsApplication"
         android:allowBackup="true"
