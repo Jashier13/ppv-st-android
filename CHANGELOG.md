@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.1.0 — 2026-12-17
 
 ### Fixed (QA-REPORT-2026-12-16)
 - **QA-01 (High)** — ad filter no longer eats stream media: `WebViewPlayer.shouldInterceptRequest` now bypasses interception for media requests (new `adblock/MediaRequestPolicy`: `Sec-Fetch-Dest: media|video|audio` or media extensions m3u8/m3u/ts/mp4/m4s/m4v/mkv/webm/mov/mpd/aac, host-agnostic), so hls.js manifests/segments survive even when hosted lists match the CDN. Blocked URLs are now logged (Timber) so over-blocking is diagnosable. Covered by 12 new JVM tests (`MediaRequestPolicyTest`, two new `WebViewPlayerAdFilterTest` bypass cases).
