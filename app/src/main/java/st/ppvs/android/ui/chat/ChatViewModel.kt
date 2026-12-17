@@ -194,7 +194,8 @@ class ChatViewModel @Inject constructor(
 
     override fun onCleared() {
         connection?.disconnect()
-        super.onCleared()
+        // No super.onCleared(): ViewModel.onCleared() is an empty no-op and
+        // lint flags calling it (EmptySuperCall, QA-04).
     }
 
     companion object {

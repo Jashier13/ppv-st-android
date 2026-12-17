@@ -1,6 +1,7 @@
 package st.ppvs.android.ui.about
 
 import android.content.Intent
+import androidx.core.net.toUri
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -116,7 +117,7 @@ fun AboutScreen(
             OutlinedButton(onClick = {
                 runCatching {
                     context.startActivity(
-                        Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://ppv.st")),
+                        Intent(Intent.ACTION_VIEW, "https://ppv.st".toUri()),
                     )
                 }
             }) {

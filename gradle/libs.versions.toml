@@ -23,6 +23,7 @@ mockk = "1.14.13"
 turbine = "1.2.1"
 adblock = "0.9.1"
 robolectric = "4.19-beta-1"
+timber = "5.0.1"
 # Phase 6 — polish & extras
 firebaseBom = "35.3.0"
 googleServices = "4.6.0"
@@ -91,6 +92,7 @@ mockk = { group = "io.mockk", name = "mockk", version.ref = "mockk" }
 mockk-android = { group = "io.mockk", name = "mockk-android", version.ref = "mockk" }
 turbine = { group = "app.cash.turbine", name = "turbine", version.ref = "turbine" }
 robolectric-junit-platform = { group = "org.robolectric", name = "junit-platform", version.ref = "robolectric" }
+timber = { group = "com.jakewharton.timber", name = "timber", version.ref = "timber" }
 
 # Phase 6 — polish & extras
 firebase-bom = { group = "com.google.firebase", name = "firebase-bom", version.ref = "firebaseBom" }

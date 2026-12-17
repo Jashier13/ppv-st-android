@@ -2,7 +2,6 @@ package st.ppvs.android.player
 
 import android.annotation.SuppressLint
 import android.content.Context
-import android.util.Log
 import android.graphics.Bitmap
 import android.graphics.Color
 import android.net.http.SslError
@@ -17,6 +16,8 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.FrameLayout
 import st.ppvs.android.adblock.AdFilterEngine
+import st.ppvs.android.adblock.MediaRequestPolicy
+import timber.log.Timber
 import java.io.ByteArrayInputStream
 
 /**
@@ -116,13 +117,26 @@ class WebViewPlayer(
                 // and is API-provided; only subresources are filtered (same
                 // guard the Edsuns engine applies for its WebView overload).
                 if (request.isForMainFrame) return null
+                // QA-01: never block playback media. The hosted lists match on
+                // host/URL and stream CDNs rotate, so a manifest/segment match
+                // used to return an empty 204 and hls.js died with
+                // manifestLoadError. Media-element requests (Sec-Fetch-Dest)
+                // and media-extension URLs bypass the filter regardless of
+                // host — no per-CDN exception rules needed.
+                if (MediaRequestPolicy.isMediaRequest(request.url.toString(), request.requestHeaders)) {
+                    return null
+                }
                 // view.url is main-thread-only; read the UI-thread snapshot.
                 val documentUrl = currentDocumentUrl ?: request.url.toString()
-                return if (engine.shouldIntercept(request.url.toString(), documentUrl)) {
-                    blockedResponse()
-                } else {
-                    null
+                val blocked = engine.shouldIntercept(request.url.toString(), documentUrl)
+                if (blocked) {
+                    // QA-01 diagnosability: over-blocking was silent; log what
+                    // the filter ate so a broken playback can be traced to a
+                    // rule (Timber.d is silent in release until a tree is
+                    // planted; this matches the class's other logs).
+                    Timber.d("ad-filter blocked: ${request.url}")
                 }
+                return if (blocked) blockedResponse() else null
             }
 
             /**
@@ -145,7 +159,7 @@ class WebViewPlayer(
                     .getOrNull()
                     ?: return false
                 if (navHost == docHost) return false
-                Log.d(TAG, "blocking off-host main-frame navigation: ${request.url}")
+                Timber.d("blocking off-host main-frame navigation: ${request.url}")
                 return true
             }
 
@@ -163,7 +177,7 @@ class WebViewPlayer(
 
             override fun onPageStarted(view: WebView, url: String?, favicon: Bitmap?) {
                 url ?: return
-                Log.d(TAG, "onPageStarted: $url")
+                Timber.d("onPageStarted: $url")
                 // UI thread: snapshot the document URL for the background
                 // shouldInterceptRequest filter (which can't call view.url).
                 currentDocumentUrl = url
@@ -179,7 +193,7 @@ class WebViewPlayer(
                 error: android.webkit.WebResourceError,
             ) {
                 if (request?.isForMainFrame == true) {
-                    Log.w(TAG, "onReceivedError(main): ${error.errorCode} ${error.description}")
+                    Timber.w("onReceivedError(main): ${error.errorCode} ${error.description}")
                 }
             }
 
@@ -189,16 +203,21 @@ class WebViewPlayer(
                 errorResponse: WebResourceResponse,
             ) {
                 if (request?.isForMainFrame == true) {
-                    Log.w(TAG, "onReceivedHttpError(main): ${errorResponse.statusCode}")
+                    Timber.w("onReceivedHttpError(main): ${errorResponse.statusCode}")
                 }
             }
 
+            // Intentional fail-soft policy (lint WebViewClientOnReceivedSslError,
+            // QA-04): proceed only for EmbedSslPolicy hosts, cancel otherwise;
+            // main-frame failures surface via onSourceFailed, sub-resource SSL
+            // errors are dropped so ads never pop the retry panel.
+            @SuppressLint("WebViewClientOnReceivedSslError")
             override fun onReceivedSslError(
                 view: WebView,
                 handler: SslErrorHandler,
                 error: SslError,
             ) {
-                Log.w(TAG, "onReceivedSslError: ${error.url} primary=${error.primaryError}")
+                Timber.w("onReceivedSslError: ${error.url} primary=${error.primaryError}")
                 // SslError.getUrl() is the stable accessor; parse the host from it.
                 val host = runCatching { java.net.URI(error.url).host }.getOrNull()
                 if (sslPolicy.shouldProceed(host)) {
@@ -219,7 +238,7 @@ class WebViewPlayer(
                 if (isMainFrame) {
                     onSourceFailed?.invoke("SSL certificate rejected for $host")
                 } else {
-                    Log.d(TAG, "ignoring sub-resource SSL error for $host (keeping playback)")
+                    Timber.d("ignoring sub-resource SSL error for $host (keeping playback)")
                 }
             }
         }
@@ -276,10 +295,9 @@ class WebViewPlayer(
             override fun onConsoleMessage(consoleMessage: ConsoleMessage?): Boolean {
                 // DDoS-Guard challenge diagnostics land here when observed.
                 consoleMessage ?: return super.onConsoleMessage(consoleMessage)
-                Log.d(
-                    TAG,
-                    "console[${consoleMessage.messageLevel()}]: ${consoleMessage.message()}"
-                        + " (${consoleMessage.sourceId()}:${consoleMessage.lineNumber()})",
+                Timber.d(
+                    "console[${consoleMessage.messageLevel()}]: ${consoleMessage.message()}" +
+                        " (${consoleMessage.sourceId()}:${consoleMessage.lineNumber()})",
                 )
                 return super.onConsoleMessage(consoleMessage)
             }
@@ -307,8 +325,6 @@ class WebViewPlayer(
     }
 
     companion object {
-        private const val TAG = "WebViewPlayer"
-
         /** Hides the embed's full-player ad click-overlayer (#dontfoid). */
         private const val AD_CLICKOVER_HIDE_JS =
             "(function(){try{var s=document.getElementById('ppvs-adhide')" +

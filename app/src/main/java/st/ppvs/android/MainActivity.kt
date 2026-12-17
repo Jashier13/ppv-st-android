@@ -3,9 +3,9 @@ package st.ppvs.android
 import android.Manifest
 import android.app.PictureInPictureParams
 import android.content.pm.PackageManager
+import android.graphics.Rect
 import android.os.Build
 import android.os.Bundle
-import android.util.Log
 import android.util.Rational
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -26,6 +26,7 @@ import st.ppvs.android.player.NativePlaybackGate
 import st.ppvs.android.ui.navigation.PendingStreamNavigation
 import st.ppvs.android.ui.navigation.PpvsNavHost
 import st.ppvs.android.ui.theme.PpvsTheme
+import timber.log.Timber
 import javax.inject.Inject
 
 /**
@@ -108,12 +109,26 @@ class MainActivity : ComponentActivity() {
     override fun onUserLeaveHint() {
         super.onUserLeaveHint()
         if (nativePlaybackGate.active) {
-            enterPictureInPictureMode(
-                PictureInPictureParams.Builder()
-                    .setAspectRatio(Rational(16, 9))
-                    .build(),
-            )
+            enterPictureInPictureMode(pipParams())
         }
+    }
+
+    /**
+     * PiP params per the API 31+ best-practices lint (PictureInPictureIssue,
+     * QA-04): auto-enter while native playback is on screen, plus a
+     * source-rect hint. The hint is the whole window — the player surface
+     * lives inside the compose tree; the rect only seeds the transition.
+     */
+    private fun pipParams(): PictureInPictureParams {
+        val rect = Rect().also { window.decorView.getGlobalVisibleRect(it) }
+        val builder = PictureInPictureParams.Builder()
+            .setAspectRatio(Rational(16, 9))
+            .setSourceRectHint(rect)
+        // setAutoEnterEnabled is API 31+ (lint NewApi); min is 26.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            builder.setAutoEnterEnabled(nativePlaybackGate.active)
+        }
+        return builder.build()
     }
 
     /**
@@ -130,7 +145,7 @@ class MainActivity : ComponentActivity() {
         }
         CoroutineScope(Dispatchers.Main.immediate + SupervisorJob()).launch {
             runCatching { authRepository.completeOAuth(data) }
-                .onFailure { Log.w("Auth", "OAuth callback failed", it) }
+                .onFailure { Timber.w(it, "OAuth callback failed") }
         }
     }
 

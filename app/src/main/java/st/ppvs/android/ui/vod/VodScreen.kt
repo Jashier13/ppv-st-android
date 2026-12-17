@@ -2,6 +2,7 @@ package st.ppvs.android.ui.vod
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.aspectRatio
@@ -29,7 +30,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -104,26 +104,31 @@ fun VodScreen(
  */
 @Composable
 private fun VodGrid(vods: List<Vod>) {
-    val screenWidth = LocalConfiguration.current.screenWidthDp.dp
-    // Mirrors GridCells.Adaptive(160.dp): floor(screen/160) columns, >= 1.
-    val columns = (screenWidth.value / 160f).toInt().coerceAtLeast(1)
-    val spacing = 12.dp
-    val cellWidth = (screenWidth - spacing * (columns - 1) - 32.dp) / columns
-    // Row height: 16:9 poster + text block + internal padding.
-    val rowHeight = cellWidth * 9f / 16f + 76.dp
-    val rowCount = ((vods.size + columns - 1) / columns).coerceAtLeast(1)
+    // BoxWithConstraints instead of LocalConfiguration (lint
+    // ConfigurationScreenWidthHeight, QA-04): size the grid from its own
+    // width — the parent LazyColumn item is full-width anyway.
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val screenWidth = maxWidth
+        // Mirrors GridCells.Adaptive(160.dp): floor(screen/160) columns, >= 1.
+        val columns = (screenWidth.value / 160f).toInt().coerceAtLeast(1)
+        val spacing = 12.dp
+        val cellWidth = (screenWidth - spacing * (columns - 1) - 32.dp) / columns
+        // Row height: 16:9 poster + text block + internal padding.
+        val rowHeight = cellWidth * 9f / 16f + 76.dp
+        val rowCount = ((vods.size + columns - 1) / columns).coerceAtLeast(1)
 
-    LazyVerticalGrid(
-        columns = GridCells.Fixed(columns),
-        contentPadding = PaddingValues(horizontal = 16.dp),
-        horizontalArrangement = Arrangement.spacedBy(spacing),
-        verticalArrangement = Arrangement.spacedBy(spacing),
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(rowHeight * rowCount + spacing * (rowCount - 1)),
-    ) {
-        items(vods, key = { it.id }) { vod ->
-            VodCard(vod)
+        LazyVerticalGrid(
+            columns = GridCells.Fixed(columns),
+            contentPadding = PaddingValues(horizontal = 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(spacing),
+            verticalArrangement = Arrangement.spacedBy(spacing),
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(rowHeight * rowCount + spacing * (rowCount - 1)),
+        ) {
+            items(vods, key = { it.id }) { vod ->
+                VodCard(vod)
+            }
         }
     }
 }

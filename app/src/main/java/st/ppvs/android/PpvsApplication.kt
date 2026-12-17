@@ -16,6 +16,7 @@ import st.ppvs.android.adblock.EdsunsAdFilterEngine
 import st.ppvs.android.data.analytics.AnalyticsReporter
 import st.ppvs.android.data.repo.AuthRepository
 import st.ppvs.android.data.repo.SettingsRepository
+import timber.log.Timber
 import javax.inject.Inject
 
 /**
@@ -57,6 +58,9 @@ class PpvsApplication : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        // Logging: Timber with a debug tree (replaces android.util.Log calls;
+        // lint LogNotTimber, QA-04). Release builds plant nothing → silent.
+        Timber.plant(Timber.DebugTree())
         // Idempotent: the DI module calls the same create().
         AdFilter.create(this)
         AdFilterSeeder.seed(this, adFilterEngine)

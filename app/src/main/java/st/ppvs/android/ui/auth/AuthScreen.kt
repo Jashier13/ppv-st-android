@@ -34,6 +34,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.browser.customtabs.CustomTabsIntent
+import androidx.core.net.toUri
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.citexnode.turnstile.Turnstile
@@ -334,7 +335,7 @@ private fun OAuthRow(viewModel: AuthViewModel) {
                 viewModel.startOAuth(OAuthProvider.DISCORD) { url ->
                     runCatching {
                         CustomTabsIntent.Builder().build()
-                            .launchUrl(context, android.net.Uri.parse(url))
+                            .launchUrl(context, url.toUri())
                     }
                 }
             },
@@ -353,7 +354,7 @@ private fun OAuthRow(viewModel: AuthViewModel) {
                 viewModel.startOAuth(OAuthProvider.TWITCH) { url ->
                     runCatching {
                         CustomTabsIntent.Builder().build()
-                            .launchUrl(context, android.net.Uri.parse(url))
+                            .launchUrl(context, url.toUri())
                     }
                 }
             },

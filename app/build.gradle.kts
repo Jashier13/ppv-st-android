@@ -1,10 +1,3 @@
-buildscript {
-    dependencies {
-        // See root build.gradle.kts — force Kotlin 2.5 metadata support for Hilt.
-        classpath("org.jetbrains.kotlin:kotlin-metadata-jvm:2.5.0")
-    }
-}
-
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
@@ -225,6 +218,9 @@ dependencies {
     implementation(libs.adblock.client)
     // Robolectric on the JUnit Platform (experimental JUnit 5 support, 4.19+)
     testImplementation(libs.robolectric.junit.platform)
+    // Logging (lint LogNotTimber): Timber replaces android.util.Log calls;
+    // the debug tree is planted in PpvsApplication.onCreate.
+    implementation(libs.timber)
     // Worker unit tests (TestListenableWorkerBuilder) — stream reminders.
     testImplementation(libs.androidx.work.testing)
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")

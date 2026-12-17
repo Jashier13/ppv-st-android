@@ -43,10 +43,10 @@ import st.ppvs.android.data.repo.ThemeMode
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsScreen(
+    modifier: Modifier = Modifier,
     onAboutClick: () -> Unit = {},
     onAccountClick: () -> Unit = {},
     onSignInClick: () -> Unit = {},
-    modifier: Modifier = Modifier,
     viewModel: SettingsViewModel = hiltViewModel(),
 ) {
     val themeMode by viewModel.themeMode.collectAsStateWithLifecycle()

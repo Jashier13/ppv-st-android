@@ -61,7 +61,11 @@ class StreamReminderWorker(
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
         val startText = if (startsAt > 0) {
-            " starts at " + TIME_FORMAT.format(Date(startsAt * 1000L))
+            // Built per call: caching Locale.getDefault() in a companion val
+            // is the ConstantLocale trap (the default locale can change at
+            // runtime — lint QA-04).
+            " starts at " + SimpleDateFormat("HH:mm", Locale.getDefault())
+                .format(Date(startsAt * 1000L))
         } else {
             " is starting soon"
         }
@@ -81,8 +85,5 @@ class StreamReminderWorker(
         const val KEY_STREAM_NAME = "stream_name"
         const val KEY_STARTS_AT = "starts_at"
         const val CHANNEL_ID = "ppvs_stream_reminders"
-
-        /** Local 24h clock for the "starts at HH:mm" line. */
-        private val TIME_FORMAT = SimpleDateFormat("HH:mm", Locale.getDefault())
     }
 }

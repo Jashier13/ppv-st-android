@@ -20,6 +20,13 @@
   (never blocks the main frame — the embed document is API-provided and
   rotates); `onPageStarted` → `performScript` (serialized off the UI thread,
   hopped back for JS evaluation). Blocked requests get an empty 204.
+- **Media exemption (QA-01)**: `MediaRequestPolicy.isMediaRequest` — media
+  -element requests (`Sec-Fetch-Dest: media/video/audio`) and media-extension
+  URLs (`.m3u8`, `.ts`, `.mp4`, …) bypass the filter regardless of host, so
+  rotating stream CDNs' manifests/segments are never 204'd (hosted-list rules
+  matching a CDN host used to kill playback with `manifestLoadError`).
+  Blocked URLs are logged (`ad-filter blocked: <url>`) so over-blocking is
+  diagnosable instead of silent.
 - **Master switch**: Settings toggle → `SettingsRepository.adBlockEnabled`
   (DataStore) → `AdFilterEngine.setEnabled`; re-applied at app start.
 - **Fail-soft contract**: every engine entry point is `runCatching`-wrapped —
@@ -29,8 +36,10 @@
 ## Testing
 
 - JVM (`testDebugUnitTest`): `WebViewPlayerAdFilterTest` (real WebViewClient
-  + fake engine: 204-on-block, main-frame exemption, performScript wiring)
-  and `EdsunsAdFilterEngineTest` (mocked library: delegation, idempotent
+  + fake engine: 204-on-block, main-frame exemption, media-exemption bypass
+  for manifests/segments, performScript wiring), `MediaRequestPolicyTest`
+  (the QA-01 media exemption as a pure function) and
+  `EdsunsAdFilterEngineTest` (mocked library: delegation, idempotent
   seeding, master switch, never-throws contract).
 - Native engine (`AdFilterEngineIntegrationTest` + instrumented mirror
   `androidTest/.../AdFilterNativeTest.kt`): the adblock-client core is

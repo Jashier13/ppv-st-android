@@ -3,6 +3,7 @@ package st.ppvs.android.ui.home
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -40,6 +41,7 @@ import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -47,7 +49,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -81,14 +82,14 @@ private sealed interface HomeSection {
 fun HomeScreen(
     onStreamClick: (Stream) -> Unit,
     onStreamsClick: () -> Unit,
+    modifier: Modifier = Modifier,
     onMultiviewClick: () -> Unit = {},
     onRequestClick: () -> Unit = {},
-    modifier: Modifier = Modifier,
     viewModel: StreamsViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     // Ticking clock so countdown chips update without a full recompose storm.
-    var now by remember { mutableStateOf(System.currentTimeMillis()) }
+    var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     LaunchedEffect(Unit) {
         while (true) {
             now = System.currentTimeMillis()
@@ -304,33 +305,38 @@ private fun CategoryGrid(
     favoriteIds: Set<Long>,
     onFavoriteClick: (Stream) -> Unit,
 ) {
-    val screenWidth = LocalConfiguration.current.screenWidthDp.dp
-    // Mirrors GridCells.Adaptive(170.dp): floor(screen/170) columns, >= 1.
-    val columns = (screenWidth.value / 170f).toInt().coerceAtLeast(1)
-    val spacing = 12.dp
-    val cellWidth = (screenWidth - spacing * (columns - 1) - 32.dp) / columns
-    // Row height: 16:9 poster + text block + internal padding.
-    val rowHeight = cellWidth * 9f / 16f + 76.dp
-    val rowCount = ((streams.size + columns - 1) / columns).coerceAtLeast(1)
+    // BoxWithConstraints instead of LocalConfiguration (lint
+    // ConfigurationScreenWidthHeight, QA-04): size the grid from its own
+    // width — the parent LazyColumn item is full-width anyway.
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val screenWidth = maxWidth
+        // Mirrors GridCells.Adaptive(170.dp): floor(screen/170) columns, >= 1.
+        val columns = (screenWidth.value / 170f).toInt().coerceAtLeast(1)
+        val spacing = 12.dp
+        val cellWidth = (screenWidth - spacing * (columns - 1) - 32.dp) / columns
+        // Row height: 16:9 poster + text block + internal padding.
+        val rowHeight = cellWidth * 9f / 16f + 76.dp
+        val rowCount = ((streams.size + columns - 1) / columns).coerceAtLeast(1)
 
-    LazyVerticalGrid(
-        columns = GridCells.Fixed(columns),
-        contentPadding = PaddingValues(horizontal = 16.dp),
-        horizontalArrangement = Arrangement.spacedBy(spacing),
-        verticalArrangement = Arrangement.spacedBy(spacing),
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(rowHeight * rowCount + spacing * (rowCount - 1)),
-    ) {
-        items(streams, key = { it.id }) { stream ->
-            StreamCard(
-                stream = stream,
-                nowMillis = now,
-                onClick = { onStreamClick(stream) },
-                modifier = Modifier.fillMaxWidth(),
-                isFavorite = stream.id in favoriteIds,
-                onFavoriteClick = { onFavoriteClick(stream) },
-            )
+        LazyVerticalGrid(
+            columns = GridCells.Fixed(columns),
+            contentPadding = PaddingValues(horizontal = 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(spacing),
+            verticalArrangement = Arrangement.spacedBy(spacing),
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(rowHeight * rowCount + spacing * (rowCount - 1)),
+        ) {
+            items(streams, key = { it.id }) { stream ->
+                StreamCard(
+                    stream = stream,
+                    nowMillis = now,
+                    onClick = { onStreamClick(stream) },
+                    modifier = Modifier.fillMaxWidth(),
+                    isFavorite = stream.id in favoriteIds,
+                    onFavoriteClick = { onFavoriteClick(stream) },
+                )
+            }
         }
     }
 }

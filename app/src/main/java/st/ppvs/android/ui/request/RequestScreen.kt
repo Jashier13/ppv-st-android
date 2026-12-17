@@ -32,6 +32,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.browser.customtabs.CustomTabsIntent
+import androidx.core.net.toUri
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
@@ -157,7 +158,7 @@ internal fun openSiteRequest(context: android.content.Context) {
     runCatching {
         CustomTabsIntent.Builder().build().launchUrl(
             context,
-            android.net.Uri.parse("https://ppv.st/request"),
+            "https://ppv.st/request".toUri(),
         )
     }
 }

@@ -1,5 +1,6 @@
 package st.ppvs.android.ui.navigation
 
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AddCircleOutline
@@ -101,6 +102,14 @@ fun PpvsNavHost() {
     }
 
     Scaffold(
+        // QA-02: this shell Scaffold has no topBar, so material3's Scaffold
+        // pads its content by the raw top inset (Scaffold.kt: `top =
+        // insets.calculateTopPadding()` when the topBar slot is empty) — on
+        // top of every screen's TopAppBar consuming the status bar itself.
+        // That double padding left a dead band above the header on every tab.
+        // Zero the shell's insets: each screen owns the status bar via its
+        // TopAppBar, and the NavigationBar owns the bottom inset.
+        contentWindowInsets = WindowInsets(0, 0, 0, 0),
         bottomBar = {
             if (showBottomBar) {
                 NavigationBar {

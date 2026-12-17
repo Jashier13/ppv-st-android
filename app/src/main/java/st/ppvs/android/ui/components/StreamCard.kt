@@ -36,6 +36,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
+import java.util.Locale
 import st.ppvs.android.domain.Countdown
 import st.ppvs.android.domain.Stream
 import st.ppvs.android.ui.util.BlurHash
@@ -233,7 +234,9 @@ fun CountdownOrLiveBadge(
 
 /** Compact viewer count: 1500 → "1.5k", 2_400_000 → "2.4M". */
 fun formatViewers(viewers: Long): String = when {
-    viewers >= 1_000_000 -> String.format("%.1fM", viewers / 1_000_000.0)
-    viewers >= 1_000 -> String.format("%.1fk", viewers / 1_000.0)
+    // Locale.US: the k/M suffixes are locale-independent; a comma decimal
+    // separator would read as "1,5M" (lint DefaultLocale, QA-04).
+    viewers >= 1_000_000 -> String.format(Locale.US, "%.1fM", viewers / 1_000_000.0)
+    viewers >= 1_000 -> String.format(Locale.US, "%.1fk", viewers / 1_000.0)
     else -> viewers.toString()
 }
