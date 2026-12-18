@@ -22,28 +22,12 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Chat
-import androidx.compose.material.icons.filled.Favorite
-import androidx.compose.material.icons.filled.FavoriteBorder
-import androidx.compose.material.icons.filled.Fullscreen
-import androidx.compose.material.icons.filled.FullscreenExit
-import androidx.compose.material.icons.filled.HighQuality
-import androidx.compose.material.icons.filled.PictureInPictureAlt
-import androidx.compose.material.icons.filled.RemoveRedEye
-import androidx.compose.material.icons.filled.SwapHoriz
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.SheetState
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
@@ -58,13 +42,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
-import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
@@ -73,22 +54,17 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
-import coil3.compose.AsyncImage
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.isActive
-import st.ppvs.android.domain.Countdown
 import st.ppvs.android.ui.chat.ChatPanel
 import st.ppvs.android.ui.chat.ChatViewModel
-import st.ppvs.android.domain.Substream
 import st.ppvs.android.player.EmbedSslPolicy
 import st.ppvs.android.player.Media3Player
 import st.ppvs.android.player.PlayerSource
-import st.ppvs.android.player.PlayerSourceResolver
 import st.ppvs.android.player.PpvsPlaybackService
 import st.ppvs.android.player.WebViewPlayer
-import st.ppvs.android.ui.components.formatViewers
 import timber.log.Timber
 
 /**
@@ -378,48 +354,6 @@ fun StreamPlayerScreen(
     }
 }
 
-/** "Video quality" popover over the adaptive ladder: Auto + each offered height. */
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun QualitySheet(
-    heights: List<Int>,
-    selected: Int?,
-    onPick: (Int?) -> Unit,
-    onDismiss: () -> Unit,
-) {
-    ModalBottomSheet(onDismissRequest = onDismiss) {
-        Text(
-            text = "Video quality",
-            style = MaterialTheme.typography.titleMedium,
-            modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
-        )
-        val options: List<Int?> = listOf<Int?>(null) + heights
-        options.forEach { height ->
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable { onPick(height) }
-                    .padding(horizontal = 20.dp, vertical = 14.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    text = if (height == null) "Auto" else "${height}p",
-                    style = MaterialTheme.typography.bodyLarge,
-                    modifier = Modifier.weight(1f),
-                )
-                if (height == selected) {
-                    Text(
-                        text = "Selected",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.primary,
-                    )
-                }
-            }
-        }
-        Spacer(Modifier.height(24.dp))
-    }
-}
-
 /**
  * Playback surface + overlay controls. Native (HLS) playback renders the
  * service-backed [Media3Player]'s media3-ui view; iframe playback keeps the
@@ -489,91 +423,21 @@ private fun PlayerArea(
         }
 
         // Top overlay: back button + title + PiP (native) + Change Stream.
-        // statusBarsPadding: the activity is edge-to-edge, and without it the
-        // whole bar sat under the status bar — the icons were unclickable
-        // (taps hit the status bar window; QA: "chat icon no-op") and the bar
-        // overlapped the clock/battery glyphs.
-        Row(
-            modifier = Modifier
-                .align(Alignment.TopStart)
-                .fillMaxWidth()
-                .statusBarsPadding()
-                .background(Color.Black.copy(alpha = 0.45f))
-                .padding(horizontal = 4.dp, vertical = 4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            IconButton(onClick = onBack) {
-                Icon(
-                    Icons.AutoMirrored.Filled.ArrowBack,
-                    contentDescription = "Back",
-                    tint = Color.White,
-                )
-            }
-            Text(
-                text = state.displayName.orEmpty(),
-                color = Color.White,
-                style = MaterialTheme.typography.titleSmall,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f),
-            )
-            IconButton(
-                onClick = onToggleFavorite,
-                modifier = Modifier.testTag("player-favorite-toggle"),
-            ) {
-                Icon(
-                    imageVector = if (isFavorite) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,
-                    contentDescription = if (isFavorite) "Unfollow stream" else "Follow stream",
-                    tint = if (isFavorite) Color(0xFFE5484D) else Color.White,
-                )
-            }
-            if (isNative) {
-                IconButton(onClick = onEnterPip) {
-                    Icon(
-                        Icons.Filled.PictureInPictureAlt,
-                        contentDescription = "Picture-in-picture",
-                        tint = Color.White,
-                    )
-                }
-                IconButton(
-                    onClick = onOpenQuality,
-                    modifier = Modifier.testTag("player-quality-toggle"),
-                ) {
-                    Icon(
-                        Icons.Filled.HighQuality,
-                        contentDescription = "Video quality",
-                        tint = Color.White,
-                    )
-                }
-            }
-            IconButton(onClick = onToggleChat) {
-                Icon(
-                    Icons.Filled.Chat,
-                    contentDescription = if (showChat) "Hide chat" else "Show chat",
-                    tint = if (showChat) {
-                        MaterialTheme.colorScheme.primary
-                    } else {
-                        Color.White
-                    },
-                )
-            }
-            if (state.substreams.isNotEmpty()) {
-                IconButton(onClick = onChangeStream) {
-                    Icon(
-                        Icons.Filled.SwapHoriz,
-                        contentDescription = "Change Stream",
-                        tint = Color.White,
-                    )
-                }
-            }
-            IconButton(onClick = onToggleFullscreen) {
-                Icon(
-                    if (fullscreen) Icons.Filled.FullscreenExit else Icons.Filled.Fullscreen,
-                    contentDescription = if (fullscreen) "Exit fullscreen" else "Fullscreen",
-                    tint = Color.White,
-                )
-            }
-        }
+        PlayerTopOverlay(
+            displayName = state.displayName,
+            isFavorite = isFavorite,
+            isNative = isNative,
+            showChat = showChat,
+            hasSubstreams = state.substreams.isNotEmpty(),
+            fullscreen = fullscreen,
+            onBack = onBack,
+            onToggleFavorite = onToggleFavorite,
+            onEnterPip = onEnterPip,
+            onOpenQuality = onOpenQuality,
+            onToggleChat = onToggleChat,
+            onChangeStream = onChangeStream,
+            onToggleFullscreen = onToggleFullscreen,
+        )
 
         // Landscape: info collapses to a bottom overlay bar.
         if (isLandscape) {
@@ -623,200 +487,6 @@ private fun ChatContent(chatViewModel: ChatViewModel) {
         onVote = { pollId, optionId -> chatViewModel.vote(pollId, optionId) },
         onDismissWarning = chatViewModel::dismissWarning,
     )
-}
-
-/** Poster card, source tag, viewer count, countdown — the site's stream card, native. */
-@Composable
-private fun InfoCard(
-    state: PlayerUiState,
-    now: Long,
-    onChangeStream: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    Row(
-        modifier = modifier
-            .background(MaterialTheme.colorScheme.surface)
-            .padding(12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        if (state.poster != null) {
-            AsyncImage(
-                model = state.poster,
-                contentDescription = state.displayName,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier
-                    .size(width = 96.dp, height = 54.dp)
-                    .clip(RoundedCornerShape(8.dp)),
-            )
-            Spacer(Modifier.width(12.dp))
-        }
-        Column(Modifier.weight(1f)) {
-            Text(
-                text = state.displayName.orEmpty(),
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.SemiBold,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Spacer(Modifier.height(4.dp))
-            InfoChips(state = state, now = now)
-        }
-        if (state.substreams.isNotEmpty()) {
-            IconButton(onClick = onChangeStream) {
-                Icon(Icons.Filled.SwapHoriz, contentDescription = "Change Stream")
-            }
-        }
-    }
-}
-
-/** Landscape variant: same facts in a translucent bottom bar over the video. */
-@Composable
-private fun InfoBar(
-    state: PlayerUiState,
-    now: Long,
-    onChangeStream: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    Row(
-        modifier = modifier
-            .background(Color.Black.copy(alpha = 0.55f))
-            .padding(horizontal = 12.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(
-            text = state.displayName.orEmpty(),
-            color = Color.White,
-            style = MaterialTheme.typography.titleSmall,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f),
-        )
-        InfoChips(state = state, now = now, onSurface = Color.White)
-        if (state.substreams.isNotEmpty()) {
-            IconButton(onClick = onChangeStream) {
-                Icon(
-                    Icons.Filled.SwapHoriz,
-                    contentDescription = "Change Stream",
-                    tint = Color.White,
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun InfoChips(
-    state: PlayerUiState,
-    now: Long,
-    onSurface: Color = MaterialTheme.colorScheme.onSurfaceVariant,
-) {
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        state.sourceTag?.let { source ->
-            Text(
-                text = source,
-                style = MaterialTheme.typography.labelMedium,
-                color = onSurface,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                // Shrink this first so the live badge never gets squeezed
-                // into a two-line wrap (QA repro: "24/\n7" in the info card).
-                modifier = Modifier.weight(1f, fill = false),
-            )
-        }
-        state.viewers?.let { viewers ->
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(
-                    Icons.Filled.RemoveRedEye,
-                    contentDescription = "${formatViewers(viewers)} watching",
-                    tint = onSurface,
-                    modifier = Modifier.size(14.dp),
-                )
-                Spacer(Modifier.width(4.dp))
-                Text(
-                    text = formatViewers(viewers),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = onSurface,
-                )
-            }
-        }
-        val countdown = Countdown.format(state.startsAt, now)
-        val badge = when {
-            countdown != null -> countdown
-            state.alwaysLive -> "24/7"
-            else -> "LIVE"
-        }
-        Text(
-            text = badge,
-            style = MaterialTheme.typography.labelMedium,
-            fontWeight = FontWeight.Medium,
-            color = Color.White,
-            maxLines = 1,
-            softWrap = false,
-            modifier = Modifier
-                .clip(RoundedCornerShape(4.dp))
-                .background(
-                    if (countdown == null) Color(0xFFE5484D) else Color.Black.copy(alpha = 0.7f),
-                )
-                .padding(horizontal = 6.dp, vertical = 2.dp),
-        )
-    }
-}
-
-/** "Change Stream" popover over `substreams` (HD/SD variants), per the site's switcher. */
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun ChangeStreamSheet(
-    substreams: List<Substream>,
-    currentUrl: String?,
-    sheetState: SheetState,
-    onPick: (Substream) -> Unit,
-    onDismiss: () -> Unit,
-) {
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = sheetState,
-    ) {
-        Text(
-            text = "Change Stream",
-            style = MaterialTheme.typography.titleMedium,
-            modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
-        )
-        substreams.forEach { substream ->
-            val label = substream.sourceTag ?: substream.name.ifBlank { "Source" }
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable { onPick(substream) }
-                    .padding(horizontal = 20.dp, vertical = 14.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Column(Modifier.weight(1f)) {
-                    Text(
-                        text = substream.name.ifBlank { label },
-                        style = MaterialTheme.typography.bodyLarge,
-                    )
-                    if (substream.sourceTag != null && substream.name.isNotBlank()) {
-                        Text(
-                            text = substream.sourceTag,
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                }
-                if (PlayerSourceResolver.resolve(substream)?.url == currentUrl) {
-                    Text(
-                        text = "Playing",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.primary,
-                    )
-                }
-            }
-        }
-        Spacer(Modifier.height(24.dp))
-    }
 }
 
 /** Detail fetch failed and no cached fallback: full-screen error with retry. */
