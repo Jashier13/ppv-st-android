@@ -53,6 +53,18 @@ class CountdownGoldenTest {
     }
 
     @Test
+    fun `passed starts_at yields no countdown (stream is live, not a stale zero badge)`() {
+        // QA 2026-12-18: a live stream whose scheduled start had passed showed
+        // a stale "00:00:00" badge; the starts_at overload must return null so
+        // callers fall back to LIVE / 24/7.
+        val startsAt = 1_797_163_200L
+        assertNull(Countdown.format(startsAt, (startsAt + 1) * 1_000))
+        assertNull(Countdown.format(startsAt, startsAt * 1_000))
+        // One second before the start still counts down.
+        assertEquals("00:00:01", Countdown.format(startsAt, (startsAt - 1) * 1_000))
+    }
+
+    @Test
     fun `single day is singular`() {
         assertEquals("1 day, 01:00:00", Countdown.format(90_000.seconds))
     }

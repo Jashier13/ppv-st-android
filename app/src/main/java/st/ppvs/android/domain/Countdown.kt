@@ -10,14 +10,22 @@ import kotlin.time.Duration.Companion.seconds
  *
  * Rules:
  * - `starts_at == 0` (or negative) → no countdown; the stream is always-live/unknown.
- * - Past start times clamp to zero, never negative.
+ * - A start time already in the past → no countdown either: the stream has
+ *   started, so callers fall back to their LIVE / 24/7 badge instead of a
+ *   stale "00:00:00" (QA 2026-12-18: the live 49ers@Chargers card showed
+ *   `00:00:00` because its scheduled start had passed).
  * - Hours/minutes/seconds are zero-padded to two digits; days are not padded.
  */
 object Countdown {
 
-    /** Formats [startsAt] (unix seconds) relative to [nowMillis]. Null when no known start. */
+    /**
+     * Formats [startsAt] (unix seconds) relative to [nowMillis]. Null when
+     * there is no known start *or* the start has already passed (the stream
+     * is live — a countdown of zero would be a stale artifact, not a fact).
+     */
     fun format(startsAt: Long, nowMillis: Long): String? {
         if (startsAt <= 0) return null
+        if (nowMillis / 1000 >= startsAt) return null
         val remaining = (startsAt - nowMillis / 1000).seconds
         return format(remaining)
     }

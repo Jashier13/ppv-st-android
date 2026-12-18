@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -88,6 +89,7 @@ import st.ppvs.android.player.PlayerSourceResolver
 import st.ppvs.android.player.PpvsPlaybackService
 import st.ppvs.android.player.WebViewPlayer
 import st.ppvs.android.ui.components.formatViewers
+import timber.log.Timber
 
 /**
  * Stream player screen (Phase 3): fullscreen WebView playing the API-provided
@@ -234,6 +236,10 @@ fun StreamPlayerScreen(
     LaunchedEffect(state.source, media3Player) {
         val source = state.source ?: return@LaunchedEffect
         loadFailure = null
+        // QA 2026-12-18 diagnosability: the loaded source URL is the first
+        // thing to check when playback fails (the embed's own hls.js error
+        // gives no URL); one line per load/switch keeps that traceable.
+        Timber.d("player load (${source.javaClass.simpleName}): ${source.url}")
         when (source) {
             is PlayerSource.Hls -> media3Player?.let { player ->
                 player.onPlayerError = { loadFailure = it }
@@ -483,10 +489,15 @@ private fun PlayerArea(
         }
 
         // Top overlay: back button + title + PiP (native) + Change Stream.
+        // statusBarsPadding: the activity is edge-to-edge, and without it the
+        // whole bar sat under the status bar — the icons were unclickable
+        // (taps hit the status bar window; QA: "chat icon no-op") and the bar
+        // overlapped the clock/battery glyphs.
         Row(
             modifier = Modifier
                 .align(Alignment.TopStart)
                 .fillMaxWidth()
+                .statusBarsPadding()
                 .background(Color.Black.copy(alpha = 0.45f))
                 .padding(horizontal = 4.dp, vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -710,6 +721,9 @@ private fun InfoChips(
                 color = onSurface,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
+                // Shrink this first so the live badge never gets squeezed
+                // into a two-line wrap (QA repro: "24/\n7" in the info card).
+                modifier = Modifier.weight(1f, fill = false),
             )
         }
         state.viewers?.let { viewers ->
@@ -739,6 +753,8 @@ private fun InfoChips(
             style = MaterialTheme.typography.labelMedium,
             fontWeight = FontWeight.Medium,
             color = Color.White,
+            maxLines = 1,
+            softWrap = false,
             modifier = Modifier
                 .clip(RoundedCornerShape(4.dp))
                 .background(

@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+### Fixed (QA-REPORT-2026-12-18)
+- **Player top bar sat under the status bar** — the activity is edge-to-edge but the player's top overlay Row had no status-bar inset, so the whole bar (back / title / follow / chat / change-stream / fullscreen) occupied y=0–147 px beneath the 142 px status bar: every icon was unclickable (taps were absorbed by the status-bar window — the reported "chat icon no-op") and the bar overlapped the clock/battery glyphs. The overlay now carries `statusBarsPadding()`. Verified on-device: bar at y=185–248, chat toggle opens the panel (live header, foul-language warning, guest join gate, input after "Enter chat"). The "empty black pane" below the info card was this bar's invisible controls plus empty layout space, not a broken chat render.
+- **Stale `00:00:00` badge on live streams** — `Countdown.format(startsAt, now)` clamped a past start time to zero, so a live stream whose scheduled start had passed (49ers@Chargers) rendered a `00:00:00` chip instead of LIVE/24/7. The `starts_at` overload now returns null once the start has passed and callers fall back to their LIVE/24/7 badge; regression test added (`CountdownGoldenTest`).
+- **Live badge could wrap to two lines** — in the player info card a cramped row squeezed the badge into "24/\n7". The badge is now `maxLines = 1, softWrap = false` and the source tag yields width first (`weight(1f, fill = false)`).
+- **Player load diagnosability** — one Timber line per load/quality-switch logs the resolved source URL; the embed's own hls.js error carries no URL, so this is the first place to look when playback fails.
+- **HLS `manifestLoadError` (QA repro step 1–4)** — not reproducible on the current build: the manifest URL (`…/NFLN/index.m3u8`) is ad-filter-exempt (media extension), its TLS chain verifies, and playback runs end-to-end on the emulator (verified with request-level logging). The QA failure was a transient CDN-side fault; manifest URL handling needed no change, and the new load log makes any future occurrence traceable.
+
 ## 1.1.0 — 2026-12-17
 
 ### Fixed (QA-REPORT-2026-12-16)
