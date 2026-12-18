@@ -12,6 +12,7 @@ import kotlinx.coroutines.launch
 import st.ppvs.android.adblock.AdFilterEngine
 import st.ppvs.android.data.repo.FavoritesRepository
 import st.ppvs.android.data.repo.StreamsRepository
+import st.ppvs.android.data.repo.WatchHistoryRepository
 import st.ppvs.android.domain.Stream
 import st.ppvs.android.domain.StreamDetail
 import st.ppvs.android.domain.Substream
@@ -56,6 +57,8 @@ class PlayerViewModel @Inject constructor(
     val nativePlaybackGate: NativePlaybackGate,
     /** Followed streams — drives the player's heart toggle. */
     private val favoritesRepository: FavoritesRepository,
+    /** "Recently watched" — every successful load records a snapshot. */
+    private val watchHistoryRepository: WatchHistoryRepository,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(PlayerUiState())
@@ -76,6 +79,14 @@ class PlayerViewModel @Inject constructor(
                         detail = detail,
                         source = PlayerSourceResolver.resolve(detail),
                     )
+                    watchHistoryRepository.record(
+                        Stream(
+                            id = detail.id,
+                            name = detail.name,
+                            poster = detail.poster,
+                            tag = detail.tag,
+                        ),
+                    )
                 }
                 .onFailure { error ->
                     val cached = repository.cachedOnce()
@@ -88,6 +99,8 @@ class PlayerViewModel @Inject constructor(
                         fallback = cached,
                         source = cached?.let { PlayerSourceResolver.resolve(it) },
                     )
+                    // The fallback still means "user is watching" — record it too.
+                    cached?.let { watchHistoryRepository.record(it) }
                 }
         }
     }

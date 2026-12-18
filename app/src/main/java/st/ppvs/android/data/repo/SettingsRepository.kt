@@ -40,6 +40,9 @@ class SettingsRepository @Inject constructor(
     private val analyticsEnabledKey = booleanPreferencesKey("analytics-enabled")
     private val streamRemindersEnabledKey = booleanPreferencesKey("stream-reminders-enabled")
     private val scheduledReminderIdsKey = stringSetPreferencesKey("reminder-scheduled-streams")
+    private val favoriteLiveNotificationsEnabledKey =
+        booleanPreferencesKey("favorite-live-notifications-enabled")
+    private val favoriteLiveNotifiedIdsKey = stringSetPreferencesKey("favorite-live-notified-streams")
 
     val themeMode: Flow<ThemeMode> = context.prefsDataStore.data.map { prefs ->
         ThemeMode.from(prefs[themeModeKey])
@@ -97,6 +100,37 @@ class SettingsRepository @Inject constructor(
     suspend fun setScheduledReminderIds(ids: Set<Long>) {
         context.prefsDataStore.edit { prefs ->
             prefs[scheduledReminderIdsKey] = ids.map { it.toString() }.toSet()
+        }
+    }
+
+    /**
+     * "Followed stream is live now" notifications. Default: on. Separate
+     * from [streamRemindersEnabled] — those fire *before* a scheduled start,
+     * these fire *when a favorite is airing* (including always-live feeds).
+     */
+    val favoriteLiveNotificationsEnabled: Flow<Boolean> =
+        context.prefsDataStore.data.map { prefs ->
+            prefs[favoriteLiveNotificationsEnabledKey] ?: true
+        }
+
+    suspend fun setFavoriteLiveNotificationsEnabled(enabled: Boolean) {
+        context.prefsDataStore.edit { prefs ->
+            prefs[favoriteLiveNotificationsEnabledKey] = enabled
+        }
+    }
+
+    /**
+     * Favorite stream ids already notified for the current live episode —
+     * scheduler state, so a stream notifies once per episode and re-arms
+     * after it goes offline and returns (see [st.ppvs.android.domain.FavoriteLivePlanner]).
+     */
+    val favoriteLiveNotifiedIds: Flow<Set<Long>> = context.prefsDataStore.data.map { prefs ->
+        prefs[favoriteLiveNotifiedIdsKey].orEmpty().mapNotNull { it.toLongOrNull() }.toSet()
+    }
+
+    suspend fun setFavoriteLiveNotifiedIds(ids: Set<Long>) {
+        context.prefsDataStore.edit { prefs ->
+            prefs[favoriteLiveNotifiedIdsKey] = ids.map { it.toString() }.toSet()
         }
     }
 }

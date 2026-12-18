@@ -4,14 +4,20 @@ import androidx.room.Database
 import androidx.room.RoomDatabase
 
 @Database(
-    entities = [ScheduleCacheEntity::class, ChatMessageEntity::class, FavoriteStreamEntity::class],
-    version = 3,
+    entities = [
+        ScheduleCacheEntity::class,
+        ChatMessageEntity::class,
+        FavoriteStreamEntity::class,
+        WatchHistoryEntity::class,
+    ],
+    version = 4,
     exportSchema = false,
 )
 abstract class PpvsDatabase : RoomDatabase() {
     abstract fun scheduleCacheDao(): ScheduleCacheDao
     abstract fun chatMessageDao(): ChatMessageDao
     abstract fun favoriteStreamDao(): FavoriteStreamDao
+    abstract fun watchHistoryDao(): WatchHistoryDao
 
     companion object {
         const val NAME = "ppvs.db"
@@ -35,6 +41,20 @@ abstract class PpvsDatabase : RoomDatabase() {
                         "`poster` TEXT, " +
                         "`tag` TEXT, " +
                         "`addedAt` INTEGER NOT NULL)",
+                )
+            }
+        }
+
+        /** v3 → v4: "recently watched" history (Home continue-watching row). */
+        val MIGRATION_3_4 = object : androidx.room.migration.Migration(3, 4) {
+            override fun migrate(database: androidx.sqlite.db.SupportSQLiteDatabase) {
+                database.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `watch_history` " +
+                        "(`streamId` INTEGER NOT NULL PRIMARY KEY, " +
+                        "`name` TEXT NOT NULL, " +
+                        "`poster` TEXT, " +
+                        "`tag` TEXT, " +
+                        "`lastWatchedAt` INTEGER NOT NULL)",
                 )
             }
         }

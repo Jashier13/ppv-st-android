@@ -93,6 +93,21 @@ class SettingsViewModel @Inject constructor(
         }
     }
 
+    /**
+     * "Followed stream is live now" notifications. Default: on; off cancels
+     * every pending live notification and forgets the notified set.
+     */
+    val favoriteLiveNotificationsEnabled: StateFlow<Boolean> =
+        repository.favoriteLiveNotificationsEnabled
+            .stateIn(viewModelScope, SharingStarted.Eagerly, true)
+
+    fun setFavoriteLiveNotificationsEnabled(enabled: Boolean) {
+        viewModelScope.launch {
+            repository.setFavoriteLiveNotificationsEnabled(enabled)
+            if (!enabled) reminderScheduler.cancelFavoriteLives()
+        }
+    }
+
     /** IPTV playlist (M3U) export state (Phase 6) — generated from the cached schedule. */
     sealed interface IptvExport {
         data object Idle : IptvExport

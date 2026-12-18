@@ -32,6 +32,7 @@ import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.Fullscreen
 import androidx.compose.material.icons.filled.FullscreenExit
+import androidx.compose.material.icons.filled.HighQuality
 import androidx.compose.material.icons.filled.PictureInPictureAlt
 import androidx.compose.material.icons.filled.RemoveRedEye
 import androidx.compose.material.icons.filled.SwapHoriz
@@ -74,6 +75,7 @@ import androidx.media3.session.SessionToken
 import coil3.compose.AsyncImage
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.isActive
 import st.ppvs.android.domain.Countdown
 import st.ppvs.android.ui.chat.ChatPanel
@@ -159,6 +161,14 @@ fun StreamPlayerScreen(
     var showSwitcher by remember { mutableStateOf(false) }
     var fullscreen by remember { mutableStateOf(false) }
     val sheetState = rememberModalBottomSheetState()
+
+    // Quality selector (native HLS only): null = Auto, else the max height cap
+    // applied to the service's DefaultTrackSelector. Constraints are
+    // player-level, so the cap survives substream switches.
+    var qualityHeight by remember { mutableStateOf<Int?>(null) }
+    var showQuality by remember { mutableStateOf(false) }
+    val qualityHeights by (media3Player?.qualityHeights ?: flowOf(emptyList()))
+        .collectAsStateWithLifecycle(initialValue = emptyList())
 
     // PiP entry (manual button + MainActivity.onUserLeaveHint via the gate).
     // enterPictureInPictureMode returns false when unsupported (API 37 removed
@@ -279,6 +289,7 @@ fun StreamPlayerScreen(
                 onChangeStream = { showSwitcher = true },
                 onToggleFullscreen = { fullscreen = !fullscreen },
                 onEnterPip = enterPip,
+                onOpenQuality = { showQuality = true },
                 now = now,
                 isFavorite = state.streamId in favoriteIds,
                 onToggleFavorite = viewModel::toggleFavorite,
@@ -346,6 +357,61 @@ fun StreamPlayerScreen(
             onDismiss = { showSwitcher = false },
         )
     }
+
+    if (showQuality) {
+        QualitySheet(
+            heights = qualityHeights,
+            selected = qualityHeight,
+            onPick = { height ->
+                qualityHeight = height
+                PpvsPlaybackService.active?.setMaxVideoHeight(height)
+                showQuality = false
+            },
+            onDismiss = { showQuality = false },
+        )
+    }
+}
+
+/** "Video quality" popover over the adaptive ladder: Auto + each offered height. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun QualitySheet(
+    heights: List<Int>,
+    selected: Int?,
+    onPick: (Int?) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    ModalBottomSheet(onDismissRequest = onDismiss) {
+        Text(
+            text = "Video quality",
+            style = MaterialTheme.typography.titleMedium,
+            modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
+        )
+        val options: List<Int?> = listOf<Int?>(null) + heights
+        options.forEach { height ->
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable { onPick(height) }
+                    .padding(horizontal = 20.dp, vertical = 14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = if (height == null) "Auto" else "${height}p",
+                    style = MaterialTheme.typography.bodyLarge,
+                    modifier = Modifier.weight(1f),
+                )
+                if (height == selected) {
+                    Text(
+                        text = "Selected",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                }
+            }
+        }
+        Spacer(Modifier.height(24.dp))
+    }
 }
 
 /**
@@ -368,6 +434,7 @@ private fun PlayerArea(
     onChangeStream: () -> Unit,
     onToggleFullscreen: () -> Unit,
     onEnterPip: () -> Unit,
+    onOpenQuality: () -> Unit,
     now: Long,
     isFavorite: Boolean,
     onToggleFavorite: () -> Unit,
@@ -454,6 +521,16 @@ private fun PlayerArea(
                     Icon(
                         Icons.Filled.PictureInPictureAlt,
                         contentDescription = "Picture-in-picture",
+                        tint = Color.White,
+                    )
+                }
+                IconButton(
+                    onClick = onOpenQuality,
+                    modifier = Modifier.testTag("player-quality-toggle"),
+                ) {
+                    Icon(
+                        Icons.Filled.HighQuality,
+                        contentDescription = "Video quality",
                         tint = Color.White,
                     )
                 }

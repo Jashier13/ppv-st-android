@@ -1,11 +1,16 @@
 package st.ppvs.android.player
 
 import android.content.Context
+import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
+import androidx.media3.common.Tracks
 import androidx.media3.ui.PlayerView as Media3UiPlayerView
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import st.ppvs.android.adblock.AdFilterEngine
 
 /**
@@ -44,9 +49,21 @@ class Media3Player(
     /** Fired on playback error (fail soft — the screen offers a retry). */
     var onPlayerError: ((String) -> Unit)? = null
 
+    /**
+     * Distinct video heights the current stream offers (desc, e.g.
+     * [1080, 720, 480]) — the quality selector's option list. Empty until
+     * tracks are known (single-bitrate streams stay on "Auto" only).
+     */
+    private val _qualityHeights = MutableStateFlow(videoHeights(player.currentTracks))
+    val qualityHeights: StateFlow<List<Int>> = _qualityHeights.asStateFlow()
+
     private val listener = object : Player.Listener {
         override fun onPlayerError(error: PlaybackException) {
             onPlayerError?.invoke(error.errorCodeName ?: "Playback failed")
+        }
+
+        override fun onTracksChanged(tracks: Tracks) {
+            _qualityHeights.value = videoHeights(tracks)
         }
     }
 
@@ -88,3 +105,18 @@ class Media3Player(
         playerView.setPlayer(null)
     }
 }
+
+/**
+ * Distinct positive video heights across [tracks]' groups, descending —
+ * the quality selector's option list. Pure so it is unit-testable without
+ * a player.
+ */
+fun videoHeights(tracks: Tracks): List<Int> =
+    tracks.groups
+        .filter { it.type == C.TRACK_TYPE_VIDEO }
+        .flatMap { group ->
+            (0 until group.length).map { i -> group.getTrackFormat(i).height }
+        }
+        .filter { it > 0 }
+        .distinct()
+        .sortedDescending()

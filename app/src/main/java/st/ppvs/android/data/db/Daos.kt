@@ -56,3 +56,19 @@ interface FavoriteStreamDao {
     @Query("DELETE FROM favorite_streams WHERE streamId = :streamId")
     suspend fun delete(streamId: Long)
 }
+
+@Dao
+interface WatchHistoryDao {
+
+    @Query("SELECT * FROM watch_history ORDER BY lastWatchedAt DESC LIMIT :limit")
+    fun observeRecent(limit: Int): Flow<List<WatchHistoryEntity>>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsert(entity: WatchHistoryEntity)
+
+    @Query("DELETE FROM watch_history WHERE streamId = :streamId")
+    suspend fun delete(streamId: Long)
+
+    @Query("DELETE FROM watch_history")
+    suspend fun clear()
+}

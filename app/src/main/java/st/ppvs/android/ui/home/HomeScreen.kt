@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -27,6 +28,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AddCircleOutline
 import androidx.compose.material.icons.filled.CloudOff
 import androidx.compose.material.icons.filled.GridView
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
@@ -34,6 +36,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
@@ -49,11 +52,16 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import coil3.compose.AsyncImage
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import st.ppvs.android.data.db.WatchHistoryEntity
 import st.ppvs.android.domain.Stream
 import st.ppvs.android.domain.StreamCategory
 import st.ppvs.android.ui.components.StreamCard
@@ -64,6 +72,8 @@ private sealed interface HomeSection {
     data object CacheBanner : HomeSection
     data class ErrorBanner(val message: String) : HomeSection
     data object Chips : HomeSection
+    data object RecentlyWatchedHeader : HomeSection
+    data class RecentlyWatchedRow(val entries: List<WatchHistoryEntity>) : HomeSection
     data object HeroHeader : HomeSection
     data object HeroRow : HomeSection
     data class CategoryHeader(val category: StreamCategory) : HomeSection
@@ -107,11 +117,15 @@ fun HomeScreen(
         ?.flatMap { it.streams }
         ?.filter { it.isLiveNow(now) }
         .orEmpty()
-    val sections = remember(schedule, state.error, liveNow) {
+    val sections = remember(schedule, state.error, liveNow, state.recentlyWatched) {
         buildList {
             if (schedule?.fromCache == true) add(HomeSection.CacheBanner)
             state.error?.let { add(HomeSection.ErrorBanner(it)) }
             add(HomeSection.Chips)
+            if (state.recentlyWatched.isNotEmpty()) {
+                add(HomeSection.RecentlyWatchedHeader)
+                add(HomeSection.RecentlyWatchedRow(state.recentlyWatched))
+            }
             if (liveNow.isNotEmpty()) {
                 add(HomeSection.HeroHeader)
                 add(HomeSection.HeroRow)
@@ -181,6 +195,7 @@ fun HomeScreen(
                     listState = listState,
                     favoriteIds = state.favoriteIds,
                     onFavoriteClick = viewModel::toggleFavorite,
+                    onClearHistory = viewModel::clearWatchHistory,
                     onCategoryJump = { categoryId ->
                         val index = sections.indexOfFirst {
                             it is HomeSection.CategoryHeader && it.category.id == categoryId
@@ -203,6 +218,7 @@ private fun HomeContent(
     favoriteIds: Set<Long>,
     onFavoriteClick: (Stream) -> Unit,
     onCategoryJump: (Int) -> Unit,
+    onClearHistory: () -> Unit,
 ) {
     LazyColumn(
         state = listState,
@@ -251,6 +267,45 @@ private fun HomeContent(
                             .map { it.category },
                         onJump = onCategoryJump,
                     )
+                }
+
+                HomeSection.RecentlyWatchedHeader -> item {
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = "Recently watched",
+                            style = MaterialTheme.typography.titleMedium,
+                            modifier = Modifier.weight(1f),
+                        )
+                        TextButton(onClick = onClearHistory) { Text("Clear") }
+                    }
+                }
+
+                is HomeSection.RecentlyWatchedRow -> item {
+                    LazyRow(
+                        contentPadding = PaddingValues(horizontal = 16.dp),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        items(section.entries, key = { it.streamId }) { entry ->
+                            HistoryCard(
+                                entry = entry,
+                                onClick = {
+                                    onStreamClick(
+                                        Stream(
+                                            id = entry.streamId,
+                                            name = entry.name,
+                                            poster = entry.poster,
+                                            tag = entry.tag,
+                                        ),
+                                    )
+                                },
+                            )
+                        }
+                    }
                 }
 
                 HomeSection.HeroHeader -> item { SectionHeader("Live now") }
@@ -337,6 +392,53 @@ private fun CategoryGrid(
                     onFavoriteClick = { onFavoriteClick(stream) },
                 )
             }
+        }
+    }
+}
+
+/**
+ * Compact "recently watched" card: poster + name, no countdown/live badge
+ * (the entry is a watch snapshot, not a live schedule record — a stale
+ * "LIVE" chip would misrepresent offline streams). Tapping opens the
+ * stream's player by id.
+ */
+@Composable
+private fun HistoryCard(
+    entry: WatchHistoryEntity,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Surface(
+        onClick = onClick,
+        modifier = modifier.width(280.dp),
+        shape = RoundedCornerShape(12.dp),
+        color = MaterialTheme.colorScheme.surface,
+    ) {
+        Column {
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .aspectRatio(16f / 9f)
+                    .clip(RoundedCornerShape(topStart = 12.dp, topEnd = 12.dp))
+                    .background(MaterialTheme.colorScheme.surfaceVariant),
+            ) {
+                if (entry.poster != null) {
+                    AsyncImage(
+                        model = entry.poster,
+                        contentDescription = entry.name,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                }
+            }
+            Text(
+                text = entry.name,
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+            )
         }
     }
 }

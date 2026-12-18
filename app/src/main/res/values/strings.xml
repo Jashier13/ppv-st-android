@@ -5,4 +5,6 @@
     <string name="playback_channel_name">Playback</string>
     <!-- Stream-start reminder notification channel. -->
     <string name="reminder_channel_name">Stream reminders</string>
+    <!-- "Followed stream is live now" notification channel. -->
+    <string name="favorite_live_channel_name">Streams live now</string>
 </resources>

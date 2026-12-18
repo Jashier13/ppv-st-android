@@ -8,6 +8,7 @@ import androidx.media3.common.C
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
 import androidx.media3.session.DefaultMediaNotificationProvider
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
@@ -38,12 +39,20 @@ class PpvsPlaybackService : MediaSessionService() {
     private lateinit var player: ExoPlayer
     private lateinit var session: MediaSession
 
+    /**
+     * Adaptive-bitrate track selection (quality selector). Player-level:
+     * constraints survive media-item switches, so a chosen cap applies to
+     * the next substream too.
+     */
+    private lateinit var trackSelector: DefaultTrackSelector
+
     override fun onCreate() {
         super.onCreate()
         player = ExoPlayer.Builder(this)
             // DefaultMediaSourceFactory picks the HLS source factory for
             // .m3u8 URIs (media3-exoplayer-hls is on the classpath).
             .setMediaSourceFactory(DefaultMediaSourceFactory(this))
+            .setTrackSelector(DefaultTrackSelector(this).also { trackSelector = it })
             .setAudioAttributes(
                 AudioAttributes.Builder()
                     .setUsage(C.USAGE_MEDIA)
@@ -67,6 +76,25 @@ class PpvsPlaybackService : MediaSessionService() {
         // setSmallIcon lives on the provider instance, not the builder.
         notificationProvider.setSmallIcon(R.drawable.ic_launcher_foreground)
         setMediaNotificationProvider(notificationProvider)
+        active = this
+    }
+
+    /**
+     * Quality selector entry point (called from the player screen while the
+     * MediaController is connected): [maxHeight] caps adaptive video at that
+     * height; null restores Auto. No-op before the service is created.
+     */
+    fun setMaxVideoHeight(maxHeight: Int?) {
+        if (!::trackSelector.isInitialized) return
+        val builder = trackSelector.parameters.buildUpon()
+        // media3 1.11 has no standalone setMaxVideoHeight; the pair setter
+        // takes (maxWidth, maxHeight). Auto = unbounded (Builder's default).
+        if (maxHeight == null) {
+            builder.setMaxVideoSize(Int.MAX_VALUE, Int.MAX_VALUE)
+        } else {
+            builder.setMaxVideoSize(Int.MAX_VALUE, maxHeight)
+        }
+        trackSelector.parameters = builder.build()
     }
 
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession = session
@@ -81,6 +109,7 @@ class PpvsPlaybackService : MediaSessionService() {
     }
 
     override fun onDestroy() {
+        if (active === this) active = null
         if (::session.isInitialized) session.release()
         if (::player.isInitialized) player.release()
         super.onDestroy()
@@ -106,5 +135,15 @@ class PpvsPlaybackService : MediaSessionService() {
         const val ACTION_STOP = "st.ppvs.android.player.action.STOP"
         const val CHANNEL_ID = "ppvs_playback"
         const val NOTIFICATION_ID = 42
+
+        /**
+         * The live playback service, while it exists. Single service per app
+         * (fixed [SERVICE_ID]), so the player screen can reach its quality
+         * control without a second binding; null before onCreate / after
+         * onDestroy.
+         */
+        @Volatile
+        var active: PpvsPlaybackService? = null
+            private set
     }
 }

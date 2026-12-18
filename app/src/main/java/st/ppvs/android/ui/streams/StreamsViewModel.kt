@@ -8,10 +8,12 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import st.ppvs.android.data.db.WatchHistoryEntity
 import st.ppvs.android.data.repo.FavoritesRepository
 import st.ppvs.android.data.repo.Schedule
 import st.ppvs.android.data.reminder.StreamReminderScheduler
 import st.ppvs.android.data.repo.StreamsRepository
+import st.ppvs.android.data.repo.WatchHistoryRepository
 import st.ppvs.android.domain.Stream
 import javax.inject.Inject
 
@@ -22,6 +24,8 @@ data class StreamsUiState(
     val error: String? = null,
     /** Followed stream ids — drives the card heart toggles. */
     val favoriteIds: Set<Long> = emptySet(),
+    /** "Recently watched" row on Home (newest first, capped). */
+    val recentlyWatched: List<WatchHistoryEntity> = emptyList(),
 )
 
 @HiltViewModel
@@ -31,6 +35,8 @@ class StreamsViewModel @Inject constructor(
     private val reminderScheduler: StreamReminderScheduler,
     /** Followed streams (local Room table). */
     private val favoritesRepository: FavoritesRepository,
+    /** "Recently watched" row source (local Room table). */
+    private val watchHistoryRepository: WatchHistoryRepository,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(StreamsUiState())
@@ -48,6 +54,12 @@ class StreamsViewModel @Inject constructor(
         viewModelScope.launch {
             favoritesRepository.observeIds().collect { ids ->
                 _uiState.update { it.copy(favoriteIds = ids) }
+            }
+        }
+        // Watch history reacts live: opening a stream anywhere updates Home.
+        viewModelScope.launch {
+            watchHistoryRepository.observeRecent().collect { entries ->
+                _uiState.update { it.copy(recentlyWatched = entries) }
             }
         }
         refresh()
@@ -74,6 +86,11 @@ class StreamsViewModel @Inject constructor(
     /** Follow/unfollow [stream]; the favoriteIds flow updates the hearts. */
     fun toggleFavorite(stream: Stream) {
         viewModelScope.launch { favoritesRepository.toggle(stream) }
+    }
+
+    /** Empties the "Recently watched" row (header action on Home). */
+    fun clearWatchHistory() {
+        viewModelScope.launch { watchHistoryRepository.clear() }
     }
 
     fun detail(id: Long, onResult: (Result<st.ppvs.android.domain.StreamDetail>) -> Unit) {

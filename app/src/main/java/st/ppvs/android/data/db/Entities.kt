@@ -63,3 +63,19 @@ data class FavoriteStreamEntity(
     /** Unix millis — favorites sort newest-first. */
     val addedAt: Long,
 )
+
+/**
+ * "Recently watched" stream (schema v4). [name]/[poster]/[tag] are a
+ * snapshot at watch time so the Home row renders offline or after the
+ * stream drops off the schedule; [streamId] stays the join key back into
+ * the live schedule (tapping a row opens that stream's player).
+ */
+@Entity(tableName = "watch_history")
+data class WatchHistoryEntity(
+    @PrimaryKey val streamId: Long,
+    val name: String,
+    val poster: String? = null,
+    val tag: String? = null,
+    /** Unix millis — history sorts newest-first. */
+    val lastWatchedAt: Long,
+)

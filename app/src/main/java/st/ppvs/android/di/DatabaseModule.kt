@@ -11,6 +11,7 @@ import st.ppvs.android.data.db.ChatMessageDao
 import st.ppvs.android.data.db.FavoriteStreamDao
 import st.ppvs.android.data.db.PpvsDatabase
 import st.ppvs.android.data.db.ScheduleCacheDao
+import st.ppvs.android.data.db.WatchHistoryDao
 import javax.inject.Singleton
 
 @Module
@@ -21,7 +22,11 @@ object DatabaseModule {
     @Singleton
     fun provideDatabase(@ApplicationContext context: Context): PpvsDatabase =
         Room.databaseBuilder(context, PpvsDatabase::class.java, PpvsDatabase.NAME)
-            .addMigrations(PpvsDatabase.MIGRATION_1_2, PpvsDatabase.MIGRATION_2_3)
+            .addMigrations(
+                PpvsDatabase.MIGRATION_1_2,
+                PpvsDatabase.MIGRATION_2_3,
+                PpvsDatabase.MIGRATION_3_4,
+            )
             .build()
 
     @Provides
@@ -32,4 +37,7 @@ object DatabaseModule {
 
     @Provides
     fun provideFavoriteStreamDao(db: PpvsDatabase): FavoriteStreamDao = db.favoriteStreamDao()
+
+    @Provides
+    fun provideWatchHistoryDao(db: PpvsDatabase): WatchHistoryDao = db.watchHistoryDao()
 }

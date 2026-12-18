@@ -54,6 +54,8 @@ fun SettingsScreen(
     val adBlockEnabled by viewModel.adBlockEnabled.collectAsStateWithLifecycle()
     val analyticsEnabled by viewModel.analyticsEnabled.collectAsStateWithLifecycle()
     val streamRemindersEnabled by viewModel.streamRemindersEnabled.collectAsStateWithLifecycle()
+    val favoriteLiveNotificationsEnabled by viewModel.favoriteLiveNotificationsEnabled
+        .collectAsStateWithLifecycle()
     val iptvExport by viewModel.iptvExport.collectAsStateWithLifecycle()
     val context = LocalContext.current
     var reportedRule by remember { mutableStateOf("") }
@@ -262,6 +264,33 @@ fun SettingsScreen(
                 Switch(
                     checked = streamRemindersEnabled,
                     onCheckedChange = { viewModel.setStreamRemindersEnabled(it) },
+                )
+            }
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .selectable(
+                        selected = favoriteLiveNotificationsEnabled,
+                        onClick = {
+                            viewModel.setFavoriteLiveNotificationsEnabled(
+                                !favoriteLiveNotificationsEnabled,
+                            )
+                        },
+                    )
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text("Notify when a followed stream goes live", style = MaterialTheme.typography.bodyLarge)
+                    Text(
+                        "Sends one notification per live episode of a stream you follow " +
+                            "(including 24/7 feeds). Tap it to open the stream.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                Switch(
+                    checked = favoriteLiveNotificationsEnabled,
+                    onCheckedChange = { viewModel.setFavoriteLiveNotificationsEnabled(it) },
                 )
             }
 

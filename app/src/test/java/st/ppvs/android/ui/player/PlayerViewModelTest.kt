@@ -20,6 +20,7 @@ import st.ppvs.android.adblock.NoOpAdFilter
 import st.ppvs.android.data.repo.FavoritesRepository
 import st.ppvs.android.data.repo.Schedule
 import st.ppvs.android.data.repo.StreamsRepository
+import st.ppvs.android.data.repo.WatchHistoryRepository
 import st.ppvs.android.domain.Stream
 import st.ppvs.android.domain.StreamCategory
 import st.ppvs.android.domain.StreamDetail
@@ -86,11 +87,13 @@ class PlayerViewModelTest {
     fun `detail success resolves the default iframe source`() = runTest {
         val repository = mockk<StreamsRepository>()
         coEvery { repository.detail(18172L) } returns Result.success(detail)
+        val watchHistory = mockk<WatchHistoryRepository>(relaxed = true)
         val viewModel = PlayerViewModel(
             repository,
             NoOpAdFilter,
             NativePlaybackGate(),
             mockFavorites(),
+            watchHistory,
         )
 
         viewModel.uiState.test {
@@ -104,6 +107,10 @@ class PlayerViewModelTest {
             assertTrue(final.source is PlayerSource.Iframe)
             assertEquals(1, final.substreams.size)
         }
+        // A successful load records the stream as watched.
+        io.mockk.coVerify {
+            watchHistory.record(match { it.id == 18172L && it.name == "NFL Network" })
+        }
     }
 
     @Test
@@ -111,11 +118,13 @@ class PlayerViewModelTest {
         val repository = mockk<StreamsRepository>()
         coEvery { repository.detail(18172L) } returns Result.failure(IOException("boom"))
         coEvery { repository.cachedOnce() } returns cachedSchedule
+        val watchHistory = mockk<WatchHistoryRepository>(relaxed = true)
         val viewModel = PlayerViewModel(
             repository,
             NoOpAdFilter,
             NativePlaybackGate(),
             mockFavorites(),
+            watchHistory,
         )
 
         viewModel.uiState.test {
@@ -127,6 +136,10 @@ class PlayerViewModelTest {
             assertNull(final.detail)
             assertEquals(18172L, final.fallback?.id)
             assertEquals("https://cached.example/embed/nfl", final.source?.url)
+        }
+        // The cached-schedule fallback still counts as watching.
+        io.mockk.coVerify {
+            watchHistory.record(match { it.id == 18172L })
         }
     }
 
@@ -140,6 +153,7 @@ class PlayerViewModelTest {
             NoOpAdFilter,
             NativePlaybackGate(),
             mockFavorites(),
+            mockk(relaxed = true),
         )
 
         viewModel.uiState.test {
@@ -162,6 +176,7 @@ class PlayerViewModelTest {
             NoOpAdFilter,
             NativePlaybackGate(),
             mockFavorites(),
+            mockk(relaxed = true),
         )
 
         viewModel.uiState.test {
@@ -200,6 +215,7 @@ class PlayerViewModelTest {
             NoOpAdFilter,
             NativePlaybackGate(),
             mockFavorites(),
+            mockk(relaxed = true),
         )
 
         viewModel.uiState.test {
@@ -218,7 +234,9 @@ class PlayerViewModelTest {
         coEvery { repository.detail(18172L) } returns Result.success(detail)
         val favorites = mockk<FavoritesRepository>(relaxed = true)
         every { favorites.observeIds() } returns flowOf(emptySet())
-        val viewModel = PlayerViewModel(repository, NoOpAdFilter, NativePlaybackGate(), favorites)
+        val viewModel = PlayerViewModel(
+            repository, NoOpAdFilter, NativePlaybackGate(), favorites, mockk(relaxed = true),
+        )
 
         viewModel.load(18172L)
         // Not followed yet → heart outline; toggling follows with a snapshot.
