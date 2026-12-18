@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+### Added
+- **Firebase Crashlytics activated** — the real `google-services.json` (project `ppv-st`, Android app `st.ppvs.android`) replaces the v1 placeholder; release builds upload the R8 mapping and native symbols so crash reports are readable on a minified build. Collection follows the Settings analytics opt-out (applied at startup in `PpvsApplication` and live from the toggle) and is disclosed on the About screen.
+
 ### Fixed (QA-REPORT-2026-12-18)
 - **Player top bar sat under the status bar** — the activity is edge-to-edge but the player's top overlay Row had no status-bar inset, so the whole bar (back / title / follow / chat / change-stream / fullscreen) occupied y=0–147 px beneath the 142 px status bar: every icon was unclickable (taps were absorbed by the status-bar window — the reported "chat icon no-op") and the bar overlapped the clock/battery glyphs. The overlay now carries `statusBarsPadding()`. Verified on-device: bar at y=185–248, chat toggle opens the panel (live header, foul-language warning, guest join gate, input after "Enter chat"). The "empty black pane" below the info card was this bar's invisible controls plus empty layout space, not a broken chat render.
 - **Stale `00:00:00` badge on live streams** — `Countdown.format(startsAt, now)` clamped a past start time to zero, so a live stream whose scheduled start had passed (49ers@Chargers) rendered a `00:00:00` chip instead of LIVE/24/7. The `starts_at` overload now returns null once the start has passed and callers fall back to their LIVE/24/7 badge; regression test added (`CountdownGoldenTest`).

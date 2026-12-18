@@ -2,6 +2,7 @@ package st.ppvs.android.ui.settings
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.google.firebase.crashlytics.FirebaseCrashlytics
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -69,13 +70,21 @@ class SettingsViewModel @Inject constructor(
     /**
      * Anonymous usage analytics (Phase 6 — pageviews to the site's Plausible
      * endpoint). Default: on; [st.ppvs.android.PpvsApplication] gates the
-     * reporter live off [SettingsRepository.analyticsEnabled].
+     * reporter live off [SettingsRepository.analyticsEnabled]. Crashlytics
+     * collection follows the same switch (setAnalyticsEnabled below).
      */
     val analyticsEnabled: StateFlow<Boolean> = repository.analyticsEnabled
         .stateIn(viewModelScope, SharingStarted.Eagerly, true)
 
     fun setAnalyticsEnabled(enabled: Boolean) {
-        viewModelScope.launch { repository.setAnalyticsEnabled(enabled) }
+        viewModelScope.launch {
+            repository.setAnalyticsEnabled(enabled)
+            // Crashlytics collection follows the same opt-out (About discloses
+            // it). runCatching: plain-JVM tests have no Firebase app.
+            runCatching {
+                FirebaseCrashlytics.getInstance().setCrashlyticsCollectionEnabled(enabled)
+            }
+        }
     }
 
     /**

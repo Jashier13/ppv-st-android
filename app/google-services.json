@@ -1,13 +1,13 @@
 {
   "project_info": {
-    "project_number": "123456789012",
-    "project_id": "ppv-st-android-placeholder",
-    "storage_bucket": "ppv-st-android-placeholder.appspot.com"
+    "project_number": "420055574477",
+    "project_id": "ppv-st",
+    "storage_bucket": "ppv-st.firebasestorage.app"
   },
   "client": [
     {
       "client_info": {
-        "mobilesdk_app_id": "1:123456789012:android:0123456789abcdef012345",
+        "mobilesdk_app_id": "1:420055574477:android:579133406639fd93220684",
         "android_client_info": {
           "package_name": "st.ppvs.android"
         }
@@ -15,7 +15,7 @@
       "oauth_client": [],
       "api_key": [
         {
-          "current_key": "AIzaSyPLACEHOLDER000000000000000000000000000"
+          "current_key": "AIzaSyApSK7QToh3UyF845EAl7vTINdHJnn2zPA"
         }
       ],
       "services": {

@@ -125,6 +125,15 @@ fun AboutScreen(
                 Text("Open ppv.st")
             }
 
+            Text("Privacy", style = MaterialTheme.typography.titleMedium)
+            Text(
+                "Anonymous crash reports — device model, Android version and stack " +
+                    "traces — are sent to Firebase Crashlytics. The analytics toggle in " +
+                    "Settings turns crash reporting off as well.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+
             // App update — detect + apply newer builds released on GitHub.
             Text("App update", style = MaterialTheme.typography.titleMedium)
             when (val s = updateState) {

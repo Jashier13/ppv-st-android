@@ -4,6 +4,7 @@ import android.app.Application
 import android.content.Context
 import androidx.work.Configuration
 import androidx.work.WorkManager
+import com.google.firebase.crashlytics.FirebaseCrashlytics
 import dagger.hilt.android.HiltAndroidApp
 import io.github.edsuns.adfilter.AdFilter
 import kotlinx.coroutines.CoroutineScope
@@ -69,8 +70,15 @@ class PpvsApplication : Application() {
         }
         // Phase 6 analytics: gate the Plausible reporter on the persisted
         // preference (default: on) — same pattern as the ad-block switch.
+        // Crashlytics collection follows the same opt-out (the About screen
+        // discloses it). runCatching: unit tests without a Firebase app must
+        // not fail on the static singleton.
         applicationScope.launch {
-            analyticsReporter.setEnabled(settingsRepository.analyticsEnabled.first())
+            val enabled = settingsRepository.analyticsEnabled.first()
+            analyticsReporter.setEnabled(enabled)
+            runCatching {
+                FirebaseCrashlytics.getInstance().setCrashlyticsCollectionEnabled(enabled)
+            }
         }
         // Phase 7 auth: decrypt the persisted session at startup so the
         // `Auth` header (and chat identity) are live before the first screen.

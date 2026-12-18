@@ -35,5 +35,5 @@ Release builds sign from `PPVS_STORE_FILE` / `PPVS_STORE_PASSWORD` / `PPVS_KEY_A
 
 ## Notes
 
-- `app/google-services.json` is a documented **placeholder** — swap in a real Firebase config to activate Crashlytics, then flip the mapping/symbol upload flags in `app/build.gradle.kts`.
+- Firebase Crashlytics is **live** (project `ppv-st`, Android app `st.ppvs.android`): release builds upload the R8 mapping + native symbols so crash reports are readable on a minified build; crash reporting follows the Settings analytics opt-out and is disclosed on the About screen.
 - QA screenshots and reports live in `qa-output/` (gitignored).

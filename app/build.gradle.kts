@@ -4,10 +4,9 @@ plugins {
     alias(libs.plugins.kotlin.serialization)
     alias(libs.plugins.ksp)
     alias(libs.plugins.hilt)
-    // Phase 6: Firebase Crashlytics. google-services.json is a documented
-    // PLACEHOLDER (app/google-services.json) — swap in the real file from a
-    // Firebase console project to activate crash reporting; then flip the
-    // mapping/symbol upload flags below to true.
+    // Firebase Crashlytics — live: app/google-services.json is the real
+    // Firebase project config (ppv-st, Android app st.ppvs.android). R8
+    // mapping + native symbol upload are enabled on release builds below.
     alias(libs.plugins.google.services)
     alias(libs.plugins.firebase.crashlytics)
 }
@@ -76,15 +75,15 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro",
             )
-            // Placeholder Firebase project in v1: keep the R8 mapping local
-            // (no upload attempts against the fake project id). Flip both to
-            // true once a real google-services.json is in place. Note: with
-            // crashlytics-gradle 3.x on the new AGP variant API the
+            // Real Firebase project (ppv-st): upload the R8 mapping so crash
+            // reports are deobfuscated (release ships minified + R8 full mode),
+            // and native symbols for the ad-filter's libadblock-client.so.
+            // Note: with crashlytics-gradle 3.x on the new AGP variant API the
             // `firebaseCrashlytics` DSL lives on the build types, not at the
             // top level of the build script.
             configure<com.google.firebase.crashlytics.buildtools.gradle.CrashlyticsExtension> {
-                mappingFileUploadEnabled = false
-                nativeSymbolUploadEnabled = false
+                mappingFileUploadEnabled = true
+                nativeSymbolUploadEnabled = true
             }
         }
     }
@@ -187,8 +186,8 @@ dependencies {
     implementation(libs.androidx.work.runtime.ktx)
 
     // Phase 6 — polish & extras
-    // Firebase Crashlytics (free tier). BOM-managed; placeholder
-    // google-services.json ships in v1 (see tasklist Phase 6 notes).
+    // Firebase Crashlytics (free tier). BOM-managed; real google-services.json
+    // (project ppv-st) at app/google-services.json.
     implementation(platform(libs.firebase.bom))
     implementation(libs.firebase.crashlytics)
     // Splash screen (API 26+ via the core-splashscreen compat layer).
