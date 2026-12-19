@@ -65,7 +65,12 @@ jobs:
 
   instrumentation:
     name: Instrumented tests (emulator)
-    runs-on: ubuntu-latest
+    # ARM runner, not ubuntu-latest: the x64 standard runners report no KVM,
+    # so the x86_64 emulator boots in software and blows the boot timeout
+    # (run 50414984158). ARM runners execute the arm64 system image natively.
+    # The ad-filter AAR ships jni/arm64-v8a/libadblock-client.so, so
+    # AdFilterNativeTest runs there too.
+    runs-on: ubuntu-24.04-arm
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
@@ -95,6 +100,6 @@ jobs:
       - uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 36
-          arch: x86_64
+          arch: arm64-v8a
           profile: pixel_6
           script: ./gradlew connectedDebugAndroidTest --stacktrace
