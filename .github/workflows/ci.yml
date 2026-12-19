@@ -106,8 +106,20 @@ jobs:
           api-level: 36
           arch: x86_64
           profile: pixel_6
+          ram-size: 4096
           emulator-boot-timeout: 1500
-          script: ./gradlew connectedDebugAndroidTest --stacktrace
+          # On failure, dump device state + logcat tail: run 50427072828 lost
+          # the device ~90s after boot ("No compatible devices connected") and
+          # the report artifact alone can't tell why.
+          script: |
+            adb devices -l
+            ./gradlew connectedDebugAndroidTest --stacktrace || {
+              echo "=== adb devices after failure ==="
+              adb devices -l
+              echo "=== logcat tail ==="
+              adb logcat -d -t 300 || true
+              exit 1
+            }
 
       # The console prints no per-test results (AGP writes them to the report
       # only); without this artifact a failed run is undiagnosable.
