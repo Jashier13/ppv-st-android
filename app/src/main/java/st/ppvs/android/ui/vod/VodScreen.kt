@@ -1,5 +1,6 @@
 package st.ppvs.android.ui.vod
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -43,6 +44,7 @@ import st.ppvs.android.domain.Vod
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun VodScreen(
+    onVodClick: (Vod) -> Unit = {},
     modifier: Modifier = Modifier,
     viewModel: VodViewModel = hiltViewModel(),
 ) {
@@ -88,7 +90,7 @@ fun VodScreen(
                             }
                             item(key = "grid-${category.id}") {
                                 // Nested grid sized to content — no nested scrolling.
-                                VodGrid(category.vods)
+                                VodGrid(category.vods, onVodClick)
                             }
                         }
                     }
@@ -103,7 +105,7 @@ fun VodScreen(
  * measure it fully (fixed-height parent item, non-scrolling child).
  */
 @Composable
-private fun VodGrid(vods: List<Vod>) {
+private fun VodGrid(vods: List<Vod>, onVodClick: (Vod) -> Unit) {
     // BoxWithConstraints instead of LocalConfiguration (lint
     // ConfigurationScreenWidthHeight, QA-04): size the grid from its own
     // width — the parent LazyColumn item is full-width anyway.
@@ -127,18 +129,20 @@ private fun VodGrid(vods: List<Vod>) {
                 .height(rowHeight * rowCount + spacing * (rowCount - 1)),
         ) {
             items(vods, key = { it.id }) { vod ->
-                VodCard(vod)
+                VodCard(vod, onVodClick)
             }
         }
     }
 }
 
 @Composable
-private fun VodCard(vod: Vod) {
+private fun VodCard(vod: Vod, onVodClick: (Vod) -> Unit) {
     Surface(
         shape = RoundedCornerShape(12.dp),
         color = MaterialTheme.colorScheme.surface,
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable { onVodClick(vod) },
     ) {
         Column {
             Box(

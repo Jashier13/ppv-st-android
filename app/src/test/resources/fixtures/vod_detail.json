@@ -1,0 +1,33 @@
+{
+  "success": true,
+  "data": {
+    "id": 76,
+    "name": "East vs West 23: Germany",
+    "poster": "https://api.ppv.to/assets/thumb/0bf72a1ff8abaa358cd411fbb76442c7-thumbnail.jpg",
+    "tag": "{event_date}",
+    "description": "Watch {name} for in HD for FREE on {host} - high quality live streams",
+    "source": {
+      "type": "playlist",
+      "data": "https://vod.television.st/evw23/index.m3u8"
+    },
+    "views": 6693,
+    "recommended_vods": [
+      {
+        "name": "East vs West 25: Batumi",
+        "poster": "https://{host}/assets/thumb/df3ab8eb36daf8377cdc9cc331c19680-thumbnail.jpg",
+        "uri_name": "east-vs-west-25-batumi",
+        "added": 1785664062,
+        "event_date": 1785600000,
+        "views": 5181
+      },
+      {
+        "name": "East vs West 25: Extended Pass",
+        "poster": "https://{host}/assets/thumb/c8bbc6149c4e30e6ee5752cb300fdd70-thumbnail.jpg",
+        "uri_name": "east-vs-west-25-extended-pass",
+        "added": 1785664831,
+        "event_date": 1785622500,
+        "views": 3955
+      }
+    ]
+  }
+}

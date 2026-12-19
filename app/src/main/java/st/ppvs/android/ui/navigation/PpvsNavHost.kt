@@ -41,6 +41,7 @@ import st.ppvs.android.ui.settings.SettingsScreen
 import st.ppvs.android.ui.streams.StreamsScreen
 import st.ppvs.android.ui.update.UpdatePrompt
 import st.ppvs.android.ui.vip.VipScreen
+import st.ppvs.android.ui.vod.VodPlayerScreen
 import st.ppvs.android.ui.vod.VodScreen
 
 /** Routes for the single-activity navigation shell. Player fills in Phase 3. */
@@ -50,6 +51,7 @@ object Routes {
     const val VOD = "vod"
     const val SETTINGS = "settings"
     const val PLAYER = "player/{streamId}"
+    const val VOD_PLAYER = "vod-player/{vodId}"
     const val MULTIVIEW = "multiview"
     const val REQUEST = "request"
     const val ABOUT = "about"
@@ -62,6 +64,7 @@ object Routes {
     const val VIP = "vip"
 
     fun player(streamId: String) = "player/$streamId"
+    fun vodPlayer(vodId: Long) = "vod-player/$vodId"
     fun auth(mode: AuthMode) = "auth/${mode.name.lowercase()}"
     fun messages(userId: Long) = "messages/$userId"
 }
@@ -167,7 +170,24 @@ fun PpvsNavHost() {
                     },
                 )
             }
-            composable(Routes.VOD) { VodScreen() }
+            composable(Routes.VOD) {
+                VodScreen(
+                    onVodClick = { vod ->
+                        navController.navigate(Routes.vodPlayer(vod.id))
+                    },
+                )
+            }
+            composable(
+                route = Routes.VOD_PLAYER,
+                arguments = listOf(navArgument("vodId") { type = NavType.LongType }),
+            ) { entry ->
+                val vodId = entry.arguments?.getLong("vodId") ?: 0L
+                VodPlayerScreen(
+                    vodId = vodId,
+                    onBack = { navController.popBackStack() },
+                    onOpenVod = { id -> navController.navigate(Routes.vodPlayer(id)) },
+                )
+            }
             composable(Routes.SETTINGS) {
                 SettingsScreen(
                     onAboutClick = { navController.navigate(Routes.ABOUT) },

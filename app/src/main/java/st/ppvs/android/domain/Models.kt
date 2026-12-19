@@ -151,6 +151,41 @@ data class Vod(
     val views: Long = 0,
 )
 
+@Serializable
+data class VodDetailResponse(
+    val success: Boolean = false,
+    val data: VodDetail? = null,
+)
+
+@Serializable
+data class VodDetail(
+    val id: Long,
+    val name: String = "",
+    val poster: String? = null,
+    val tag: String? = null,
+    val description: String? = null,
+    /** Playable source — `type: "playlist"` (HLS) today; `iframe` handled too. */
+    val source: VodSource? = null,
+    val views: Long = 0,
+    @SerialName("recommended_vods") val recommendedVods: List<RecommendedVod> = emptyList(),
+)
+
+@Serializable
+data class VodSource(
+    /** "playlist" (HLS) or "iframe". */
+    val type: String = "",
+    val data: String = "",
+)
+
+/** A recommended VOD in the detail payload — no `id` (join by `uri_name` against the list endpoint). */
+@Serializable
+data class RecommendedVod(
+    val name: String = "",
+    val poster: String? = null,
+    @SerialName("uri_name") val uriName: String? = null,
+    val views: Long = 0,
+)
+
 // ---------------------------------------------------------------------------
 // GET /api/user/search — paginated user search (shape kept deliberately loose)
 // ---------------------------------------------------------------------------

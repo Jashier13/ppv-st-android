@@ -10,6 +10,7 @@ import st.ppvs.android.domain.ScheduleResponse
 import st.ppvs.android.domain.StreamDetailResponse
 import st.ppvs.android.domain.StreamRequest
 import st.ppvs.android.domain.UserSearchResponse
+import st.ppvs.android.domain.VodDetailResponse
 import st.ppvs.android.domain.VodsResponse
 
 /**
@@ -40,6 +41,10 @@ interface StreamsApi {
 interface VodApi {
     @GET("api/vods")
     suspend fun vods(): VodsResponse
+
+    /** One VOD's playable source + recommended list (`data.source.type: "playlist"` = HLS). */
+    @GET("api/vods/{id}")
+    suspend fun detail(@Path("id") id: Long): VodDetailResponse
 }
 
 interface UserApi {

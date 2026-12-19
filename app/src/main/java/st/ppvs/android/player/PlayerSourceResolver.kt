@@ -3,6 +3,7 @@ package st.ppvs.android.player
 import st.ppvs.android.domain.Stream
 import st.ppvs.android.domain.StreamDetail
 import st.ppvs.android.domain.Substream
+import st.ppvs.android.domain.VodDetail
 
 /**
  * Pure resolution of a playable [PlayerSource] from API payloads — kept free
@@ -52,6 +53,17 @@ object PlayerSourceResolver {
             ?.let { PlayerSource.Iframe(it, substream.sourceTag) }
     }
 
+    /** VOD detail: `playlist` source = native HLS, `iframe` = WebView fallback. */
+    fun resolve(detail: VodDetail): PlayerSource? {
+        val source = detail.source ?: return null
+        return when (source.type) {
+            TYPE_PLAYLIST -> source.data.takeIf { it.isNotBlank() }?.let { PlayerSource.Hls(it, detail.name) }
+            TYPE_IFRAME -> source.data.takeIf { it.isNotBlank() }?.let { PlayerSource.Iframe(it, detail.name) }
+            else -> null
+        }
+    }
+
+    private const val TYPE_PLAYLIST = "playlist"
     private const val TYPE_IFRAME = "iframe"
     private const val TYPE_M3U8 = "m3u8"
 }
