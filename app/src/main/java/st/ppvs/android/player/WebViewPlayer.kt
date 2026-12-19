@@ -15,6 +15,7 @@ import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.FrameLayout
+import st.ppvs.android.BuildConfig
 import st.ppvs.android.adblock.AdFilterEngine
 import st.ppvs.android.adblock.MediaRequestPolicy
 import timber.log.Timber
@@ -93,7 +94,9 @@ class WebViewPlayer(
     private var currentDocumentUrl: String? = null
 
     val webView: WebView = WebView(context).apply {
-        WebView.setWebContentsDebuggingEnabled(true)
+        // Remote WebView debugging (adb inspect) is a dev aid only; enabling
+        // it in release builds would expose the embed DOM to anyone with adb.
+        if (BuildConfig.DEBUG) WebView.setWebContentsDebuggingEnabled(true)
         setBackgroundColor(Color.BLACK)
         isVerticalScrollBarEnabled = false
         settings.apply {
