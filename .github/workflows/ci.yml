@@ -111,15 +111,11 @@ jobs:
           # On failure, dump device state + logcat tail: run 50427072828 lost
           # the device ~90s after boot ("No compatible devices connected") and
           # the report artifact alone can't tell why.
-          script: |
-            adb devices -l
-            ./gradlew connectedDebugAndroidTest --stacktrace || {
-              echo "=== adb devices after failure ==="
-              adb devices -l
-              echo "=== logcat tail ==="
-              adb logcat -d -t 300 || true
-              exit 1
-            }
+          # Single line only: android-emulator-runner splits `script` on
+          # newlines and runs each line as its own `sh -c`, so a multi-line
+          # `|| { … }` block is truncated at `{` (run 50461260770: shell
+          # syntax error before any test ran).
+          script: adb devices -l; ./gradlew connectedDebugAndroidTest --stacktrace || { echo "=== adb devices after failure ==="; adb devices -l; echo "=== logcat tail ==="; adb logcat -d -t 300 || true; exit 1; }
 
       # The console prints no per-test results (AGP writes them to the report
       # only); without this artifact a failed run is undiagnosable.
