@@ -34,8 +34,8 @@ android {
         applicationId = "st.ppvs.android"
         minSdk = 26
         targetSdk = 36
-        versionCode = 3
-        versionName = "1.1.0"
+        versionCode = 4
+        versionName = "1.1.1"
 
         // In-app update check reads this (see di/UpdateModule). Empty by default.
         buildConfigField("String", "GITHUB_TOKEN", "\"$githubToken\"")

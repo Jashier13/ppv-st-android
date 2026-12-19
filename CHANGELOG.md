@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.1.1 — 2026-12-18
 
 ### Added
 - **Firebase Crashlytics activated** — the real `google-services.json` (project `ppv-st`, Android app `st.ppvs.android`) replaces the v1 placeholder; release builds upload the R8 mapping and native symbols so crash reports are readable on a minified build. Collection follows the Settings analytics opt-out (applied at startup in `PpvsApplication` and live from the toggle) and is disclosed on the About screen.
@@ -11,6 +11,7 @@
 - **Live badge could wrap to two lines** — in the player info card a cramped row squeezed the badge into "24/\n7". The badge is now `maxLines = 1, softWrap = false` and the source tag yields width first (`weight(1f, fill = false)`).
 - **Player load diagnosability** — one Timber line per load/quality-switch logs the resolved source URL; the embed's own hls.js error carries no URL, so this is the first place to look when playback fails.
 - **HLS `manifestLoadError` (QA repro step 1–4)** — not reproducible on the current build: the manifest URL (`…/NFLN/index.m3u8`) is ad-filter-exempt (media extension), its TLS chain verifies, and playback runs end-to-end on the emulator (verified with request-level logging). The QA failure was a transient CDN-side fault; manifest URL handling needed no change, and the new load log makes any future occurrence traceable.
+- **WebView remote debugging in release builds** — `WebView.setWebContentsDebuggingEnabled(true)` was unconditional, exposing the embed DOM to anyone with `adb`. It is now gated on `BuildConfig.DEBUG` only.
 
 ## 1.1.0 — 2026-12-17
 
