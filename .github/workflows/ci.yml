@@ -65,12 +65,14 @@ jobs:
 
   instrumentation:
     name: Instrumented tests (emulator)
-    # ARM runner, not ubuntu-latest: the x64 standard runners report no KVM,
-    # so the x86_64 emulator boots in software and blows the boot timeout
-    # (run 50414984158). ARM runners execute the arm64 system image natively.
-    # The ad-filter AAR ships jni/arm64-v8a/libadblock-client.so, so
-    # AdFilterNativeTest runs there too.
-    runs-on: ubuntu-24.04-arm
+    # x64 runner + TCG software emulation. GH-hosted Linux runners ship no
+    # KVM (the action reports "hardware acceleration is not available"), and
+    # the SDK emulator package has no linux-aarch64 archive in stable or
+    # beta, so ARM runners can't install it at all (run 50417944711). x64
+    # without KVM refuses -accel off outright (run 50414984158) unless
+    # ANDROID_I_WANT_MY_TCG=yes forces TCG — slow, hence the raised boot
+    # timeout.
+    runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
@@ -95,11 +97,14 @@ jobs:
       # Closes the device-only gap: AdFilterNativeTest (the native ad-filter
       # core only loads on a device ABI) and the Compose E2E smoke test
       # (drives the real app — live API + chat WS, so the runner's network is
-      # the dependency) never ran in CI before. API 36 = targetSdk; x86_64 +
-      # KVM on the standard ubuntu runner.
+      # the dependency) never ran in CI before. API 36 = targetSdk; TCG
+      # software emulation because the runners have no KVM (see job comment).
       - uses: reactivecircus/android-emulator-runner@v2
+        env:
+          ANDROID_I_WANT_MY_TCG: 'yes'
         with:
           api-level: 36
-          arch: arm64-v8a
+          arch: x86_64
           profile: pixel_6
+          emulator-boot-timeout: 1500
           script: ./gradlew connectedDebugAndroidTest --stacktrace
