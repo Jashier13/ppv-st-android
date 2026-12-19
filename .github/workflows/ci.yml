@@ -111,11 +111,14 @@ jobs:
           # On failure, dump device state + logcat tail: run 50427072828 lost
           # the device ~90s after boot ("No compatible devices connected") and
           # the report artifact alone can't tell why.
-          # Single line only: android-emulator-runner splits `script` on
-          # newlines and runs each line as its own `sh -c`, so a multi-line
-          # `|| { … }` block is truncated at `{` (run 50461260770: shell
-          # syntax error before any test ran).
-          script: adb devices -l; ./gradlew connectedDebugAndroidTest --stacktrace || { echo "=== adb devices after failure ==="; adb devices -l; echo "=== logcat tail ==="; adb logcat -d -t 300 || true; exit 1; }
+          # Single line only (see above). Warm-up poll + one retry: under
+          # TCG the emulator reports sys.boot_completed while shell commands
+          # are still unresponsive, so ddmlib times out fetching device
+          # properties and AGP marks the device "incompatible" (run
+          # 50465423097: ShellCommandUnresponsiveException). Polling
+          # ro.build.version.sdk until it answers, then retrying once on a
+          # cached build, lets the device settle before the test task.
+          script: adb devices -l; i=0; while [ $i -lt 30 ]; do adb -s emulator-5554 shell getprop ro.build.version.sdk 2>/dev/null | grep -q '^36$' && break; i=$((i+1)); sleep 10; done; ./gradlew connectedDebugAndroidTest --stacktrace || ./gradlew connectedDebugAndroidTest --stacktrace || { echo "=== adb devices after failure ==="; adb devices -l; echo "=== logcat tail ==="; adb logcat -d -t 300 || true; exit 1; }
 
       # The console prints no per-test results (AGP writes them to the report
       # only); without this artifact a failed run is undiagnosable.
