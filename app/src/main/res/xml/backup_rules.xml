@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Legacy (pre-API 31) backup rules for android:fullBackupContent.
+
+  The encrypted session blob (files/datastore/ppvs_auth.preferences_pb) is
+  bound to this device's Keystore key, which is non-exportable — restored
+  on another device it decrypts to nothing and SessionStore logs the user
+  out anyway. The OAuth pending-login record (ppvs_oauth) is a transient
+  10-minute CSRF nonce. Neither belongs in a backup; settings (ppvs_prefs)
+  and the Room cache restore normally.
+-->
+<full-backup-content>
+    <exclude domain="file" path="datastore/ppvs_auth.preferences_pb" />
+    <exclude domain="file" path="datastore/ppvs_oauth.preferences_pb" />
+</full-backup-content>
