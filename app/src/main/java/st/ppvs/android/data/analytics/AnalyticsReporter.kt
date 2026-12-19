@@ -24,8 +24,7 @@ import kotlinx.serialization.json.Json
  *   pageviews land in the same dashboard as site traffic (one place to look);
  * - zero setup — the events ingest endpoint is public (no API key, no project
  *   to create), so analytics work the day the app ships, unlike Firebase
- *   Analytics which needs a real Firebase project (same reason Crashlytics
- *   ships with a placeholder config in v1);
+ *   Analytics which needs a real Firebase project;
  * - privacy — no SDK weight, no persistent IDs, no cookies; one JSON POST per
  *   screen view, opt-out toggle in Settings;
  * - the failover interceptor owns the REST client's hosts, so analytics ride

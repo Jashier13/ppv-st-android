@@ -13,7 +13,7 @@ Kotlin + Jetpack Compose, single `:app` module. `minSdk 26` (Android 8.0), `targ
 - **Ad blocking** — [Edsuns ad-filter](https://github.com/Edsuns/AdblockAndroid) engine with AdGuard Base + EasyList subscriptions and a bundled ppv.st custom list; master toggle in settings.
 - **Live chat** — WebSocket (`wss://ws.television.st/chat`) with reconnect resume, capped exponential backoff, Room-persisted history, guest join gate.
 - **Auth** — email register/login/recover/verify with Turnstile challenge, Discord & Twitch OAuth via Custom Tabs (`ppvs://` fallback), Keystore AES-GCM session storage.
-- **Extras** — multiview (two panes), stream requests, IPTV M3U export, BlurHash placeholders, Plausible analytics with opt-out, Firebase Crashlytics (placeholder config).
+- **Extras** — multiview (two panes), stream requests, IPTV M3U export, BlurHash placeholders, Plausible analytics with opt-out, Firebase Crashlytics (live, project `ppv-st`).
 
 ## Stack
 
