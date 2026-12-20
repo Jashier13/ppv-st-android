@@ -14,6 +14,7 @@ import androidx.compose.material.icons.filled.Fullscreen
 import androidx.compose.material.icons.filled.FullscreenExit
 import androidx.compose.material.icons.filled.HighQuality
 import androidx.compose.material.icons.filled.PictureInPictureAlt
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.SwapHoriz
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -50,6 +51,7 @@ internal fun PlayerTopOverlay(
     onOpenQuality: () -> Unit,
     onToggleChat: () -> Unit,
     onChangeStream: () -> Unit,
+    onShare: (() -> Unit)?,
     onToggleFullscreen: () -> Unit,
 ) {
     Row(
@@ -120,6 +122,18 @@ internal fun PlayerTopOverlay(
                 Icon(
                     Icons.Filled.SwapHoriz,
                     contentDescription = "Change Stream",
+                    tint = Color.White,
+                )
+            }
+        }
+        if (onShare != null) {
+            IconButton(
+                onClick = onShare,
+                modifier = Modifier.testTag("player-share-toggle"),
+            ) {
+                Icon(
+                    Icons.Filled.Share,
+                    contentDescription = "Share stream",
                     tint = Color.White,
                 )
             }

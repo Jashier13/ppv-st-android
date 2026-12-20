@@ -61,6 +61,16 @@
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="ppvs" android:host="auth" />
             </intent-filter>
+            <!-- Deep links: the site's watch URLs (https://ppv.st/live/<uri_name>).
+                 No autoVerify: ppv.st has no hostable assetlinks.json (same
+                 limitation as the OAuth App Link), so the user picks the app
+                 once in the browser chooser, then it becomes the default. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" android:host="ppv.st" android:pathPrefix="/live" />
+            </intent-filter>
         </activity>
 
         <!-- Phase 8: background-audio session service (Media3 MediaSessionService).

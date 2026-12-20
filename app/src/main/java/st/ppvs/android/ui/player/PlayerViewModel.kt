@@ -46,6 +46,8 @@ data class PlayerUiState(
     val startsAt: Long get() = detail?.startTimestamp ?: fallback?.startsAt ?: 0
     val alwaysLive: Boolean get() = detail?.let { it.startTimestamp == 0L } ?: (fallback?.alwaysLive ?: false)
     val tag: String? get() = detail?.tag ?: fallback?.tag
+    /** `uri_name` slug — `StreamDetail.uri` on the detail path, `uriName` on the cached fallback. */
+    val uriName: String? get() = detail?.uri?.takeIf { it.isNotBlank() } ?: fallback?.uriName
 }
 
 @HiltViewModel

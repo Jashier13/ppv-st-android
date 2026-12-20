@@ -20,6 +20,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import st.ppvs.android.data.repo.AuthRepository
+import st.ppvs.android.data.repo.StreamsRepository
 import st.ppvs.android.data.repo.OAuthCallbackParams
 import st.ppvs.android.data.repo.ThemeMode
 import st.ppvs.android.player.NativePlaybackGate
@@ -41,6 +42,9 @@ class MainActivity : ComponentActivity() {
 
     @Inject lateinit var authRepository: AuthRepository
 
+    /** Deep links: resolves `ppv.st/live/<uri_name>` URLs to stream ids. */
+    @Inject lateinit var streamsRepository: StreamsRepository
+
     /** Phase 8: true while native (Media3) playback is on screen. */
     @Inject lateinit var nativePlaybackGate: NativePlaybackGate
 
@@ -57,6 +61,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         handleOAuthCallback(intent)
         handleStreamReminderIntent(intent)
+        handleDeepLink(intent)
         setContent {
             // Phase 8: the playback service posts a media notification; ask
             // for the notification permission once (API 33+). Playback works
@@ -85,6 +90,28 @@ class MainActivity : ComponentActivity() {
         setIntent(intent)
         handleOAuthCallback(intent)
         handleStreamReminderIntent(intent)
+        handleDeepLink(intent)
+    }
+
+    /**
+     * Stream deep link (`https://ppv.st/live/<uri_name>`): parse the slug,
+     * resolve it against the cached (then live) schedule and hand the id to
+     * [PendingStreamNavigation] so the nav host opens the player — on cold
+     * start and on `singleTop` re-delivery alike. Unknown slugs are logged
+     * and ignored (the user stays in the browser); OAuth URLs never reach
+     * here — [handleOAuthCallback] claims them first.
+     */
+    private fun handleDeepLink(intent: android.content.Intent) {
+        val slug = intent.data?.toString()?.let(st.ppvs.android.domain.DeepLinkParser::parse)
+            ?: return
+        CoroutineScope(Dispatchers.IO + SupervisorJob()).launch {
+            val streamId = streamsRepository.findIdByUriName(slug)
+            if (streamId != null) {
+                PendingStreamNavigation.request(streamId)
+            } else {
+                Timber.w("Deep link %s resolved to no stream", slug)
+            }
+        }
     }
 
     /**

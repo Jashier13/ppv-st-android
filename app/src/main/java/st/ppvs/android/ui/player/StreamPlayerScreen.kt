@@ -275,6 +275,19 @@ fun StreamPlayerScreen(
                 now = now,
                 isFavorite = state.streamId in favoriteIds,
                 onToggleFavorite = viewModel::toggleFavorite,
+                onShare = {
+                    state.uriName?.let { slug ->
+                        activity?.startActivity(
+                            android.content.Intent.createChooser(
+                                android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+                                    putExtra(android.content.Intent.EXTRA_TEXT, st.ppvs.android.domain.DeepLinkParser.streamUrl(slug))
+                                    type = "text/plain"
+                                },
+                                "Share ${state.displayName.orEmpty()}",
+                            ),
+                        )
+                    }
+                },
             )
         }
 
@@ -372,6 +385,7 @@ private fun PlayerArea(
     onToggleChat: () -> Unit,
     onBack: () -> Unit,
     onChangeStream: () -> Unit,
+    onShare: (() -> Unit)?,
     onToggleFullscreen: () -> Unit,
     onEnterPip: () -> Unit,
     onOpenQuality: () -> Unit,
@@ -436,6 +450,7 @@ private fun PlayerArea(
             onOpenQuality = onOpenQuality,
             onToggleChat = onToggleChat,
             onChangeStream = onChangeStream,
+            onShare = onShare,
             onToggleFullscreen = onToggleFullscreen,
         )
 

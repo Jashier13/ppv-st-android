@@ -66,6 +66,19 @@ class StreamsRepository @Inject constructor(
         }
     }
 
+    /** Resolve a deep-link `uri_name` (see [st.ppvs.android.domain.DeepLinkParser]) to a stream id: cache first, schedule refresh on a miss. */
+    suspend fun findIdByUriName(uriName: String): Long? {
+        if (uriName.isBlank()) return null
+        cachedOnce()?.let { return findIdByUriName(it.categories, uriName) }
+        return refresh().getOrNull()?.let { findIdByUriName(it.categories, uriName) }
+    }
+
+    companion object {
+        /** Pure lookup over already-fetched categories — unit-testable. */
+        fun findIdByUriName(categories: List<StreamCategory>, uriName: String): Long? =
+            categories.flatMap { it.streams }.firstOrNull { it.uriName == uriName }?.id
+    }
+
     /**
      * Stream/event request (Phase 6 — the site's `/request`). The endpoint is
      * auth-gated server-side today; the UI surfaces that gracefully and offers

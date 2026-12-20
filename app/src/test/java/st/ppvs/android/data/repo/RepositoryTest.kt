@@ -52,6 +52,28 @@ class RepositoryTest {
     """.trimIndent()
 
     @Test
+    fun `findIdByUriName matches slug across categories, null on miss`() {
+        val categories = listOf(
+            StreamCategory(
+                category = "NFL",
+                streams = listOf(
+                    st.ppvs.android.domain.Stream(id = 33732, uriName = "nfl/2026-12-19/chi-buf"),
+                ),
+            ),
+            StreamCategory(
+                category = "Channels",
+                streams = listOf(
+                    st.ppvs.android.domain.Stream(id = 18172, uriName = "nfl-network"),
+                ),
+            ),
+        )
+        assertEquals(33732L, StreamsRepository.findIdByUriName(categories, "nfl/2026-12-19/chi-buf"))
+        assertEquals(18172L, StreamsRepository.findIdByUriName(categories, "nfl-network"))
+        assertNull(StreamsRepository.findIdByUriName(categories, "nope"))
+        assertNull(StreamsRepository.findIdByUriName(emptyList(), "nfl-network"))
+    }
+
+    @Test
     fun `refresh persists the raw payload and cached() reparses it`() = runTest {
         val dao = FakeScheduleDao()
         val api = mockk<StreamsApi>()
