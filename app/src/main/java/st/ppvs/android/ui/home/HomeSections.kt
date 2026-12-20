@@ -89,6 +89,26 @@ internal fun HomeContent(
                     )
                 }
 
+                HomeSection.FollowingHeader -> item { SectionHeader("Following") }
+
+                is HomeSection.FollowingRow -> item {
+                    LazyRow(
+                        contentPadding = PaddingValues(horizontal = 16.dp),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        items(section.streams, key = { it.id }) { stream ->
+                            StreamCard(
+                                stream = stream,
+                                nowMillis = now,
+                                onClick = { onStreamClick(stream) },
+                                modifier = Modifier.width(280.dp),
+                                isFavorite = true,
+                                onFavoriteClick = { onFavoriteClick(stream) },
+                            )
+                        }
+                    }
+                }
+
                 HomeSection.RecentlyWatchedHeader -> item {
                     Row(
                         Modifier

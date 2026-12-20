@@ -34,6 +34,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import st.ppvs.android.data.db.WatchHistoryEntity
+import st.ppvs.android.domain.FollowingPlanner
 import st.ppvs.android.domain.Stream
 import st.ppvs.android.domain.StreamCategory
 import st.ppvs.android.ui.streams.StreamsViewModel
@@ -42,6 +43,8 @@ internal sealed interface HomeSection {
     data object CacheBanner : HomeSection
     data class ErrorBanner(val message: String) : HomeSection
     data object Chips : HomeSection
+    data object FollowingHeader : HomeSection
+    data class FollowingRow(val streams: List<Stream>) : HomeSection
     data object RecentlyWatchedHeader : HomeSection
     data class RecentlyWatchedRow(val entries: List<WatchHistoryEntity>) : HomeSection
     data object HeroHeader : HomeSection
@@ -87,11 +90,21 @@ fun HomeScreen(
         ?.flatMap { it.streams }
         ?.filter { it.isLiveNow(now) }
         .orEmpty()
-    val sections = remember(schedule, state.error, liveNow, state.recentlyWatched) {
+    // Following: favorited streams joined to the schedule, live first.
+    val following = remember(schedule, state.favoriteIds, now) {
+        schedule?.categories?.let {
+            FollowingPlanner.plan(state.favoriteIds, it, now)
+        }.orEmpty()
+    }
+    val sections = remember(schedule, state.error, liveNow, following, state.recentlyWatched) {
         buildList {
             if (schedule?.fromCache == true) add(HomeSection.CacheBanner)
             state.error?.let { add(HomeSection.ErrorBanner(it)) }
             add(HomeSection.Chips)
+            if (following.isNotEmpty()) {
+                add(HomeSection.FollowingHeader)
+                add(HomeSection.FollowingRow(following))
+            }
             if (state.recentlyWatched.isNotEmpty()) {
                 add(HomeSection.RecentlyWatchedHeader)
                 add(HomeSection.RecentlyWatchedRow(state.recentlyWatched))
