@@ -65,15 +65,14 @@ jobs:
 
   instrumentation:
     name: Instrumented tests (emulator)
-    # x64 runner + TCG software emulation. GH-hosted Linux runners ship no
-    # KVM (the action reports "hardware acceleration is not available"), and
-    # the SDK emulator package has no linux-aarch64 archive in stable or
-    # beta, so ARM runners can't install it at all (run 50417944711). x64
-    # without KVM refuses -accel off outright (run 50414984158) unless
-    # ANDROID_I_WANT_MY_TCG=yes forces TCG — slow, hence the raised boot
-    # timeout.
+    # x64 runner with KVM hardware acceleration. GH-hosted Linux runners have
+    # KVM (since the 2024-04 changelog) but the runner user isn't in the kvm
+    # group by default — the "Enable KVM" step below grants it, then the
+    # emulator boots in ~15s instead of ~12min under TCG software emulation.
+    # (The SDK emulator package has no linux-aarch64 archive, so ARM runners
+    # can't install it at all — run 50417944711.)
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
 
@@ -81,6 +80,15 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
+
+      # KVM group perms for the runner user (reactivecircus README pattern):
+      # without this the emulator falls back to TCG and shell commands time
+      # out for minutes after boot_completed (ddmlib "Unknown API Level").
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
 
       - name: Accept Android SDK licenses
         run: |
@@ -97,17 +105,15 @@ jobs:
       # Closes the device-only gap: AdFilterNativeTest (the native ad-filter
       # core only loads on a device ABI) and the Compose E2E smoke test
       # (drives the real app — live API + chat WS, so the runner's network is
-      # the dependency) never ran in CI before. API 36 = targetSdk; TCG
-      # software emulation because the runners have no KVM (see job comment).
+      # the dependency) never ran in CI before. API 36 = targetSdk; KVM
+      # hardware acceleration (see the "Enable KVM" step above).
       - uses: reactivecircus/android-emulator-runner@v2
-        env:
-          ANDROID_I_WANT_MY_TCG: 'yes'
         with:
           api-level: 36
           arch: x86_64
           profile: pixel_6
           ram-size: 4096
-          emulator-boot-timeout: 1500
+          emulator-boot-timeout: 600
           # On failure, dump device state + logcat tail: run 50427072828 lost
           # the device ~90s after boot ("No compatible devices connected") and
           # the report artifact alone can't tell why.
