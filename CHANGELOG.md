@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.2.0 — 2026-12-21
+
+### Added
+- **VOD playback** — the VOD tab's posters are now tappable: new `VodPlayerScreen` + `vod-player/{vodId}` route mirror the live player's native/iframe split (MediaController → `PpvsPlaybackService`, quality sheet, PiP, keep-screen-on, load-failure overlay, WebView history back) minus chat/favorites/substreams; the info area shows name/tag/views/description plus a recommended rows section (joined to playable ids by `uri_name` via `VodRepository.findIdByUriName`). Verified live: `GET /api/vods/76` returns `source.type=playlist`.
+- **Stream deep links + share** — `https://ppv.st/live/<uri_name>` opens the app (ACTION_VIEW/BROWSABLE filter on `ppv.st` pathPrefix `/live`; no autoVerify — ppv.st has no hostable assetlinks.json, so the browser chooser picks the app once). `DeepLinkParser` accepts https + `ppv.st` + `/live/` only — OAuth callbacks and unknown hosts never parse as streams; nested slugs (`nfl/2026-12-19/chi-buf`) preserved, percent-decoded. Resolution goes through the Room schedule cache then a schedule refresh, handing off like a reminder tap (`PendingStreamNavigation`); the player gains a share button sending the same link as `text/plain`.
+- **Following row on Home** — favorites joined to the current schedule (`FollowingPlanner`, pure), ordered live (always-live or started-not-ended) → starting soonest → ended/unscheduled, duplicates collapsed; cards carry the live hearts and unfavoriting drops the card live. Section hidden when no favorite is in the current schedule.
+- **Starting soon row on Home** — schedules starting within the next 24 hours (`UpcomingPlanner`, pure), soonest first, deduped, live/always-live excluded (the Live Now hero owns them); cards keep countdown chips + heart toggles. Placed after Following, above Recently watched.
+- **Chat emotes + @mentions** — 7TV emotes render inline: `EmotesRepository` fetches the site's `/assets/7tv.json` (225 entries) once per process (failover retargets to api hosts; empty on failure), `ChatTextParser` splits emote tokens (longest-first, case-sensitive, as the site parses) and @mentions; emotes render as foundation `InlineTextContent` (18sp centred placeholder, Coil from `cdn.7tv.app`), mentions in primary semibold. Unknown tokens stay text; messages before the table loads render tokens as text, then swap to images.
+
 ## 1.1.1 — 2026-12-18
 
 ### Added
