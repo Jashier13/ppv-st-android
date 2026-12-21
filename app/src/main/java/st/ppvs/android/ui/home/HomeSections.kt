@@ -109,6 +109,26 @@ internal fun HomeContent(
                     }
                 }
 
+                HomeSection.StartingSoonHeader -> item { SectionHeader("Starting soon") }
+
+                is HomeSection.StartingSoonRow -> item {
+                    LazyRow(
+                        contentPadding = PaddingValues(horizontal = 16.dp),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        items(section.streams, key = { it.id }) { stream ->
+                            StreamCard(
+                                stream = stream,
+                                nowMillis = now,
+                                onClick = { onStreamClick(stream) },
+                                modifier = Modifier.width(280.dp),
+                                isFavorite = stream.id in favoriteIds,
+                                onFavoriteClick = { onFavoriteClick(stream) },
+                            )
+                        }
+                    }
+                }
+
                 HomeSection.RecentlyWatchedHeader -> item {
                     Row(
                         Modifier

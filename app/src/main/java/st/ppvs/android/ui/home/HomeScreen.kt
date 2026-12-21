@@ -37,6 +37,7 @@ import st.ppvs.android.data.db.WatchHistoryEntity
 import st.ppvs.android.domain.FollowingPlanner
 import st.ppvs.android.domain.Stream
 import st.ppvs.android.domain.StreamCategory
+import st.ppvs.android.domain.UpcomingPlanner
 import st.ppvs.android.ui.streams.StreamsViewModel
 /** One row of the home LazyColumn; categories carry their API id for jump chips. */
 internal sealed interface HomeSection {
@@ -45,6 +46,8 @@ internal sealed interface HomeSection {
     data object Chips : HomeSection
     data object FollowingHeader : HomeSection
     data class FollowingRow(val streams: List<Stream>) : HomeSection
+    data object StartingSoonHeader : HomeSection
+    data class StartingSoonRow(val streams: List<Stream>) : HomeSection
     data object RecentlyWatchedHeader : HomeSection
     data class RecentlyWatchedRow(val entries: List<WatchHistoryEntity>) : HomeSection
     data object HeroHeader : HomeSection
@@ -96,7 +99,11 @@ fun HomeScreen(
             FollowingPlanner.plan(state.favoriteIds, it, now)
         }.orEmpty()
     }
-    val sections = remember(schedule, state.error, liveNow, following, state.recentlyWatched) {
+    // Starting soon: schedule entries starting within 24h (soonest first).
+    val startingSoon = remember(schedule, now) {
+        schedule?.categories?.let { UpcomingPlanner.plan(it, now) }.orEmpty()
+    }
+    val sections = remember(schedule, state.error, liveNow, following, startingSoon, state.recentlyWatched) {
         buildList {
             if (schedule?.fromCache == true) add(HomeSection.CacheBanner)
             state.error?.let { add(HomeSection.ErrorBanner(it)) }
@@ -104,6 +111,10 @@ fun HomeScreen(
             if (following.isNotEmpty()) {
                 add(HomeSection.FollowingHeader)
                 add(HomeSection.FollowingRow(following))
+            }
+            if (startingSoon.isNotEmpty()) {
+                add(HomeSection.StartingSoonHeader)
+                add(HomeSection.StartingSoonRow(startingSoon))
             }
             if (state.recentlyWatched.isNotEmpty()) {
                 add(HomeSection.RecentlyWatchedHeader)
