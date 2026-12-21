@@ -52,6 +52,16 @@ import st.ppvs.android.domain.ChatBadge
 import st.ppvs.android.domain.ChatConnectionState
 import st.ppvs.android.domain.ChatMessage
 import st.ppvs.android.domain.Poll
+import androidx.compose.foundation.text.InlineTextContent
+import androidx.compose.foundation.text.appendInlineContent
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.Placeholder
+import androidx.compose.ui.text.PlaceholderVerticalAlign
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import coil3.compose.AsyncImage
+import st.ppvs.android.domain.ChatTextParser
 import st.ppvs.android.ui.components.formatViewers
 
 /**
@@ -63,6 +73,7 @@ import st.ppvs.android.ui.components.formatViewers
 @Composable
 fun ChatPanel(
     state: ChatUiState,
+    emotes: Map<String, String> = emptyMap(),
     onJoin: () -> Unit,
     onSend: (String) -> Boolean,
     onVote: (pollId: Long, optionId: Long) -> Boolean,
@@ -128,7 +139,7 @@ fun ChatPanel(
                 contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
             ) {
                 items(state.messages, key = { it.uuid }) { message ->
-                    ChatMessageRow(message)
+                    ChatMessageRow(message, emotes)
                 }
                 state.poll?.let { poll ->
                     item(key = "poll-${poll.id}") {
@@ -238,7 +249,7 @@ private fun WarningBanner(onDismiss: () -> Unit, modifier: Modifier = Modifier) 
 
 /** One chat row: flag + badges + styled username (+ Discord link) over the body. */
 @Composable
-private fun ChatMessageRow(message: ChatMessage) {
+private fun ChatMessageRow(message: ChatMessage, emotes: Map<String, String> = emptyMap()) {
     Column(
         Modifier
             .fillMaxWidth()
@@ -266,8 +277,9 @@ private fun ChatMessageRow(message: ChatMessage) {
             }
         }
         if (message.text.isNotBlank()) {
-            Text(
+            ChatMessageText(
                 text = message.text,
+                emotes = emotes,
                 style = MaterialTheme.typography.bodyMedium,
                 modifier = Modifier.padding(start = 2.dp),
             )
@@ -448,4 +460,61 @@ internal fun parseChatColor(raw: String?): Color? {
     val hex = value.removePrefix("#")
     val rgb = if (hex.length == 3) hex.map { "$it$it" }.joinToString("") else hex
     return Color(0xFF000000 or rgb.toLong(16))
+}
+
+/**
+ * Chat body with 7TV emotes rendered as inline images and `@mentions`
+ * highlighted. Emote tokens are [st.ppvs.android.domain.ChatTextParser]
+ * segments resolved through the fetched [emotes] table; an empty table (fetch
+ * failed / not yet loaded) leaves every token as plain text. Emote images
+ * load through Coil and keep the line's height (18dp, centred).
+ */
+@Composable
+internal fun ChatMessageText(
+    text: String,
+    emotes: Map<String, String>,
+    style: TextStyle,
+    modifier: Modifier = Modifier,
+) {
+    val segments = remember(text, emotes) { ChatTextParser.parse(text, emotes) }
+    val mentionColor = MaterialTheme.colorScheme.primary
+    val annotated = remember(segments) {
+        buildAnnotatedString {
+            segments.forEach { segment ->
+                when (segment) {
+                    is ChatTextParser.Segment.Text -> append(segment.value)
+                    is ChatTextParser.Segment.Mention -> {
+                        pushStyle(SpanStyle(color = mentionColor, fontWeight = FontWeight.SemiBold))
+                        append("@${segment.name}")
+                        pop()
+                    }
+                    is ChatTextParser.Segment.Emote -> appendInlineContent("emote-${segment.name}")
+                }
+            }
+        }
+    }
+    val inlineContent = remember(segments) {
+        segments.filterIsInstance<ChatTextParser.Segment.Emote>().associate { emote ->
+            "emote-${emote.name}" to InlineTextContent(
+                Placeholder(
+                    width = 18.sp,
+                    height = 18.sp,
+                    PlaceholderVerticalAlign.Center,
+                ),
+            ) {
+                AsyncImage(
+                    model = "https://cdn.7tv.app/emote/${emote.id}/1x.webp",
+                    contentDescription = emote.name,
+                    contentScale = ContentScale.Fit,
+                    modifier = Modifier.size(18.dp),
+                )
+            }
+        }
+    }
+    Text(
+        text = annotated,
+        style = style.copy(lineHeight = 22.sp),
+        modifier = modifier,
+        inlineContent = inlineContent,
+    )
 }

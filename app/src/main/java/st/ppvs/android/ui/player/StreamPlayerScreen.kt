@@ -495,8 +495,10 @@ private fun PlayerArea(
 @Composable
 private fun ChatContent(chatViewModel: ChatViewModel) {
     val chatState by chatViewModel.uiState.collectAsStateWithLifecycle()
+    val emotes by chatViewModel.emotes.collectAsStateWithLifecycle()
     ChatPanel(
         state = chatState,
+        emotes = emotes,
         onJoin = chatViewModel::join,
         onSend = chatViewModel::send,
         onVote = { pollId, optionId -> chatViewModel.vote(pollId, optionId) },

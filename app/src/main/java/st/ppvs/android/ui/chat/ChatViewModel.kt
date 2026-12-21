@@ -10,6 +10,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import st.ppvs.android.data.auth.SessionStore
 import st.ppvs.android.data.repo.ChatRepository
+import st.ppvs.android.data.repo.EmotesRepository
 import st.ppvs.android.data.repo.toEntity
 import st.ppvs.android.data.ws.ChatSocket
 import st.ppvs.android.domain.ChatConnectionState
@@ -48,8 +49,14 @@ data class ChatUiState(
 class ChatViewModel @Inject constructor(
     private val chatSocket: ChatSocket,
     private val chatRepository: ChatRepository,
+    private val emotesRepository: EmotesRepository,
     private val sessionStore: SessionStore,
 ) : ViewModel() {
+
+    /** 7TV emote table (name → id) — fetched once, renders `:Name:` tokens. */
+    val emotes: StateFlow<Map<String, String>> = emotesRepository.emotes
+
+    init { viewModelScope.launch { emotesRepository.load() } }
 
     private val _uiState = MutableStateFlow(ChatUiState())
     val uiState: StateFlow<ChatUiState> = _uiState.asStateFlow()
