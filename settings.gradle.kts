@@ -22,5 +22,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "ppv-st-android"
+rootProject.name = "Umbral Theater"
 include(":app")

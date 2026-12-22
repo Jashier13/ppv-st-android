@@ -1,8 +1,10 @@
-# ppv-st-android
+# Umbral Theater
 
 [![CI](https://github.com/Jashier13/ppv-st-android/actions/workflows/ci.yml/badge.svg)](https://github.com/Jashier13/ppv-st-android/actions/workflows/ci.yml)
 
-Unofficial Android client for **ppv.st** — live streams, VOD and live chat with built-in ad blocking.
+**Umbral Theater** — a Vice City–themed, unofficial Android client for **ppv.st**: neon-pink, cyan and sunset-orange over deep violet-black, with live streams, VOD and live chat with built-in ad blocking.
+
+> Renamed from `ppv.st` (repo `ppv-st-android`). The internal identity is unchanged — package/applicationId `st.ppvs.android`, `ppvs://` deep links and the Firebase project `ppv-st` — so existing installs, keystore signing and in-app updates keep working under the new name.
 
 Kotlin + Jetpack Compose, single `:app` module. `minSdk 26` (Android 8.0), `targetSdk 36`.
 

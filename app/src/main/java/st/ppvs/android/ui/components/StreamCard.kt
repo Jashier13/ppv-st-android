@@ -39,6 +39,7 @@ import coil3.compose.AsyncImage
 import java.util.Locale
 import st.ppvs.android.domain.Countdown
 import st.ppvs.android.domain.Stream
+import st.ppvs.android.ui.theme.ViceCity
 import st.ppvs.android.ui.util.BlurHash
 
 /** Parses the API's `colors` entries (`#rrggbb`); ignores malformed values. */
@@ -78,15 +79,19 @@ fun StreamCard(
         onClick = onClick,
         // Stable hook for the E2E smoke test (launch → open stream → chat).
         modifier = modifier.testTag("stream-card"),
-        shape = RoundedCornerShape(12.dp),
-        color = MaterialTheme.colorScheme.surface,
+        shape = RoundedCornerShape(16.dp),
+        color = MaterialTheme.colorScheme.surfaceContainer,
+        tonalElevation = 2.dp,
+        border = androidx.compose.foundation.BorderStroke(
+            1.dp, MaterialTheme.colorScheme.outlineVariant,
+        ),
     ) {
         Column {
             Box(
                 Modifier
                     .fillMaxWidth()
                     .aspectRatio(16f / 9f)
-                    .clip(RoundedCornerShape(topStart = 12.dp, topEnd = 12.dp))
+                    .clip(RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp))
                     .background(accent),
             ) {
                 // BlurHash placeholder grid behind the poster while it loads.
@@ -157,7 +162,7 @@ fun StreamCard(
                         Icon(
                             imageVector = if (isFavorite) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,
                             contentDescription = if (isFavorite) "Unfollow stream" else "Follow stream",
-                            tint = if (isFavorite) Color(0xFFE5484D) else Color.White,
+                            tint = if (isFavorite) ViceCity.NeonPink else Color.White,
                         )
                     }
                 }
@@ -226,7 +231,7 @@ fun CountdownOrLiveBadge(
         modifier = modifier
             .clip(RoundedCornerShape(4.dp))
             .background(
-                if (countdown == null) Color(0xFFE5484D) else Color.Black.copy(alpha = 0.7f),
+                if (countdown == null) ViceCity.NeonPink else Color.Black.copy(alpha = 0.7f),
             )
             .padding(horizontal = 6.dp, vertical = 2.dp),
     )

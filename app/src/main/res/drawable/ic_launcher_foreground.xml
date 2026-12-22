@@ -1,8 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  Launcher icon (Phase 6): the ppv.st play mark — a broadcast ring around a
-  play triangle. Drawn inside the adaptive-icon safe zone (central ~66dp of
-  the 108dp canvas) so it also works as the splash-screen icon.
+  Launcher icon: the Umbral Theater play mark — a neon-pink broadcast ring
+  around a cyan play triangle on deep violet. Drawn inside the adaptive-icon
+  safe zone (central ~66dp of the 108dp canvas) so it also works as the
+  splash-screen icon.
 -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
@@ -12,16 +13,16 @@
     <!-- Outer broadcast ring, open at the top — a "signal" motif. -->
     <path
         android:pathData="M34.2,34.2 A28,28 0 1 1 73.8,34.2"
-        android:strokeColor="#7C9CFF"
+        android:strokeColor="#FF2E88"
         android:strokeWidth="6"
         android:fillColor="#00000000"
         android:strokeLineCap="round" />
     <!-- Play triangle, centered. -->
     <path
-        android:fillColor="#7C9CFF"
+        android:fillColor="#00E5FF"
         android:pathData="M47,42 L70,54 L47,66 Z" />
     <!-- Live dot in the ring's top gap. -->
     <path
-        android:fillColor="#E5484D"
+        android:fillColor="#FF9E00"
         android:pathData="M54,24 m-5,0 a5,5 0 1,1 10,0 a5,5 0 1,1 -10,0" />
 </vector>

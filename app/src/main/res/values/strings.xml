@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">ppv.st</string>
+    <string name="app_name">Umbral Theater</string>
     <!-- Phase 8: background-audio notification channel. -->
     <string name="playback_channel_name">Playback</string>
     <!-- Stream-start reminder notification channel. -->

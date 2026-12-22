@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.3.0 — 2026-12-21
+
+### Changed
+- **Renamed to Umbral Theater** — user-facing name only: `app_name`, home wordmark, About, README and Gradle project name. Package/applicationId stays `st.ppvs.android` (Firebase, deep links, Room and the signing keystore are untouched), so updates install over the old build.
+- **Vice City UI makeover** — full Material 3 re-theme in `ui/theme/Theme.kt`: neon-pink primary, cyan secondary, sunset-orange tertiary over deep violet-black dark surfaces (warm Miami-cream light scheme), ExtraBold display/title type, 16–28dp shapes, and `ViceCity` sunset/neon brushes. Launcher/splash recolored to match (pink ring, cyan play, orange live dot). Bottom bar gets a pink indicator + cyan selected icon; home wordmark uses the sunset gradient; section headers, stream cards (16dp, elevated, outlined), LIVE/24-7 badges, favorite hearts, player badge and chat ADMIN badge all moved from flat grey/red to the neon palette.
+
 ## 1.2.0 — 2026-12-21
 
 ### Added

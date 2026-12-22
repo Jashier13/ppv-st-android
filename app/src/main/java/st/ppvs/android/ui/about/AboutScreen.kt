@@ -106,11 +106,11 @@ fun AboutScreen(
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Text("ppv.st for Android", style = MaterialTheme.typography.headlineSmall)
+            Text("Umbral Theater", style = MaterialTheme.typography.headlineSmall)
             Text(
-                "Version $version — unofficial Android client for ppv.st. " +
-                    "The app is a client only: it renders the site's public API; " +
-                    "no content is hosted or distributed by the app.",
+                "Version $version — unofficial Android client for ppv.st, reimagined " +
+                    "as a Vice City neon theater. The app is a client only: it renders " +
+                    "the site's public API; no content is hosted or distributed by the app.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

@@ -84,7 +84,7 @@ internal fun PlayerTopOverlay(
             Icon(
                 imageVector = if (isFavorite) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,
                 contentDescription = if (isFavorite) "Unfollow stream" else "Follow stream",
-                tint = if (isFavorite) Color(0xFFE5484D) else Color.White,
+                tint = if (isFavorite) st.ppvs.android.ui.theme.ViceCity.NeonPink else Color.White,
             )
         }
         if (isNative) {

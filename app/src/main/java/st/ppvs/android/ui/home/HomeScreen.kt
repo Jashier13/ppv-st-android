@@ -39,6 +39,7 @@ import st.ppvs.android.domain.Stream
 import st.ppvs.android.domain.StreamCategory
 import st.ppvs.android.domain.UpcomingPlanner
 import st.ppvs.android.ui.streams.StreamsViewModel
+import st.ppvs.android.ui.theme.ViceCity
 /** One row of the home LazyColumn; categories carry their API id for jump chips. */
 internal sealed interface HomeSection {
     data object CacheBanner : HomeSection
@@ -137,7 +138,16 @@ fun HomeScreen(
         modifier = modifier,
         topBar = {
             TopAppBar(
-                title = { Text("ppv.st") },
+                title = {
+                    // Vice City wordmark: sunset gradient over ExtraBold type.
+                    Text(
+                        "Umbral Theater",
+                        style = MaterialTheme.typography.titleLarge.copy(
+                            brush = ViceCity.SunsetBrush,
+                            fontWeight = androidx.compose.ui.text.font.FontWeight.ExtraBold,
+                        ),
+                    )
+                },
                 actions = {
                     IconButton(onClick = onMultiviewClick) {
                         Icon(

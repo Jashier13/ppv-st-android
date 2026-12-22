@@ -1,16 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <style name="Theme.Ppvs" parent="android:Theme.Material.NoActionBar" />
+    <style name="Theme.Umbral" parent="android:Theme.Material.NoActionBar" />
 
     <!--
-      Phase 6 splash screen (androidx.core:core-splashscreen). The icon is the
+      Splash screen (androidx.core:core-splashscreen). The icon is the
       launcher foreground vector (drawn inside the adaptive-icon safe zone, so
       it also sits inside the splash safe zone). postSplashScreenTheme hands
       over to the real app theme; MainActivity installs the compat splash.
     -->
-    <style name="Theme.Ppvs.Splash" parent="Theme.SplashScreen">
+    <style name="Theme.Umbral.Splash" parent="Theme.SplashScreen">
         <item name="windowSplashScreenBackground">@color/ic_launcher_background</item>
         <item name="windowSplashScreenAnimatedIcon">@drawable/ic_launcher_foreground</item>
-        <item name="postSplashScreenTheme">@style/Theme.Ppvs</item>
+        <item name="postSplashScreenTheme">@style/Theme.Umbral</item>
     </style>
 </resources>

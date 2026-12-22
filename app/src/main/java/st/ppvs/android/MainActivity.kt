@@ -26,7 +26,7 @@ import st.ppvs.android.data.repo.ThemeMode
 import st.ppvs.android.player.NativePlaybackGate
 import st.ppvs.android.ui.navigation.PendingStreamNavigation
 import st.ppvs.android.ui.navigation.PpvsNavHost
-import st.ppvs.android.ui.theme.PpvsTheme
+import st.ppvs.android.ui.theme.UmbralTheme
 import timber.log.Timber
 import javax.inject.Inject
 
@@ -54,7 +54,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         // Phase 6: system-faithful splash (androidx core-splashscreen). The
-        // manifest theme is Theme.Ppvs.Splash; this hands over to the real
+        // manifest theme is Theme.Umbral.Splash; this hands over to the real
         // theme (postSplashScreenTheme) once the first composition is ready.
         installSplashScreen()
         enableEdgeToEdge()
@@ -79,7 +79,7 @@ class MainActivity : ComponentActivity() {
             }
             val themeMode = settingsRepository.themeMode
                 .collectAsStateWithLifecycle(initialValue = ThemeMode.SYSTEM).value
-            PpvsTheme(themeMode = themeMode) {
+            UmbralTheme(themeMode = themeMode) {
                 PpvsNavHost()
             }
         }

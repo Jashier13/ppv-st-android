@@ -95,7 +95,7 @@ fun ChatPanel(
                 Modifier
                     .size(8.dp)
                     .clip(RoundedCornerShape(4.dp))
-                    .background(Color(0xFFE5484D)),
+                    .background(st.ppvs.android.ui.theme.ViceCity.NeonPink),
             )
             Spacer(Modifier.width(6.dp))
             Text(
@@ -320,7 +320,7 @@ private val DISCORD_BLURPLE = Color(0xFF5865F2)
 @Composable
 private fun BadgeChip(badge: ChatBadge) {
     val (label, color) = when (badge) {
-        ChatBadge.ADMIN -> "ADMIN" to Color(0xFFE5484D)
+        ChatBadge.ADMIN -> "ADMIN" to st.ppvs.android.ui.theme.ViceCity.NeonPink
         ChatBadge.VIP -> "VIP" to Color(0xFFE7A33E)
         ChatBadge.SYSTEM -> "SYS" to MaterialTheme.colorScheme.onSurfaceVariant
     }

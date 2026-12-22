@@ -12,12 +12,14 @@ import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavType
@@ -43,6 +45,7 @@ import st.ppvs.android.ui.update.UpdatePrompt
 import st.ppvs.android.ui.vip.VipScreen
 import st.ppvs.android.ui.vod.VodPlayerScreen
 import st.ppvs.android.ui.vod.VodScreen
+import st.ppvs.android.ui.theme.ViceCity
 
 /** Routes for the single-activity navigation shell. Player fills in Phase 3. */
 object Routes {
@@ -115,7 +118,12 @@ fun PpvsNavHost() {
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         bottomBar = {
             if (showBottomBar) {
-                NavigationBar {
+                // Vice City: violet bar, pink pill indicator, cyan selected
+                // icon — reads neon against the dark background.
+                NavigationBar(
+                    containerColor = androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainerLow,
+                    contentColor = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant,
+                ) {
                     bottomTabs.forEach { (route, label) ->
                         NavigationBarItem(
                             selected = currentRoute == route,
@@ -128,6 +136,13 @@ fun PpvsNavHost() {
                                     restoreState = true
                                 }
                             },
+                            colors = NavigationBarItemDefaults.colors(
+                                selectedIconColor = ViceCity.NeonCyan,
+                                selectedTextColor = androidx.compose.material3.MaterialTheme.colorScheme.primary,
+                                unselectedIconColor = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant,
+                                unselectedTextColor = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant,
+                                indicatorColor = androidx.compose.material3.MaterialTheme.colorScheme.primaryContainer,
+                            ),
                             icon = {
                                 Icon(
                                     when (route) {

@@ -30,6 +30,7 @@ import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import st.ppvs.android.domain.Countdown
 import st.ppvs.android.ui.components.formatViewers
+import st.ppvs.android.ui.theme.ViceCity
 
 /** Poster card, source tag, viewer count, countdown — the site's stream card, native. */
 @Composable
@@ -164,7 +165,7 @@ private fun InfoChips(
             modifier = Modifier
                 .clip(RoundedCornerShape(4.dp))
                 .background(
-                    if (countdown == null) Color(0xFFE5484D) else Color.Black.copy(alpha = 0.7f),
+                    if (countdown == null) ViceCity.NeonPink else Color.Black.copy(alpha = 0.7f),
                 )
                 .padding(horizontal = 6.dp, vertical = 2.dp),
         )

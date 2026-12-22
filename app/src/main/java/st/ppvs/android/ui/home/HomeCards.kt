@@ -101,15 +101,15 @@ internal fun HistoryCard(
     Surface(
         onClick = onClick,
         modifier = modifier.width(280.dp),
-        shape = RoundedCornerShape(12.dp),
-        color = MaterialTheme.colorScheme.surface,
+        shape = RoundedCornerShape(16.dp),
+        color = MaterialTheme.colorScheme.surfaceContainer,
     ) {
         Column {
             Box(
                 Modifier
                     .fillMaxWidth()
                     .aspectRatio(16f / 9f)
-                    .clip(RoundedCornerShape(topStart = 12.dp, topEnd = 12.dp))
+                    .clip(RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp))
                     .background(MaterialTheme.colorScheme.surfaceVariant),
             ) {
                 if (entry.poster != null) {
@@ -164,9 +164,11 @@ internal fun CategoryChips(
 
 @Composable
 internal fun SectionHeader(title: String) {
+    // Vice City section headers: pink, ExtraBold — the neon signage layer.
     Text(
         text = title,
         style = MaterialTheme.typography.titleMedium,
+        color = MaterialTheme.colorScheme.primary,
         modifier = Modifier.padding(horizontal = 16.dp),
     )
 }
